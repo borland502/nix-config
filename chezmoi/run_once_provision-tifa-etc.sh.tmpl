@@ -3,9 +3,9 @@
 # Reprovision the root-level fixes that live outside this repo on host "tifa".
 #
 # tifa is a CachyOS (Arch) box with no entry in flake.nix, so `task switch`
-# never touches its system config. These six fixes were hand-applied to /etc
-# and would be silently lost on a reinstall. This script is the only thing that
-# reproduces them.
+# never touches its system config. These fixes were hand-applied to /etc (plus
+# one user-unit drop-in and a ufw rule) and would be silently lost on a
+# reinstall. This script is the only thing that reproduces them.
 #
 # Sections 3 and 6 also touch the boot path (initramfs and the Limine kernel
 # cmdline respectively), so both require a reboot to take effect.
@@ -25,7 +25,7 @@ exit 0
 set -euo pipefail
 
 readonly TAG=provision-tifa-etc
-readonly MOUSE_MAC=D2:DA:5E:86:61:8D
+readonly MOUSE_MAC=D2:DA:5E:86:61:90
 
 note() { printf '%s: %s\n' "$TAG" "$*"; }
 warn() { printf '%s: WARNING: %s\n' "$TAG" "$*" >&2; }
@@ -45,7 +45,7 @@ fi
 SUDO=""
 sudo_ready=0
 
-# Resolved lazily, on first mutation only. A run where all six fixes are
+# Resolved lazily, on first mutation only. A run where every fix is
 # already in place must stay a silent no-op and never prompt for a password.
 ensure_root() {
   if [ "$sudo_ready" -eq 1 ]; then
@@ -220,7 +220,7 @@ set -uo pipefail
 
 # Bonded BLE HID peers to disconnect before sleep. List only LE devices --
 # BR/EDR peers do not need this and would lose wake capability.
-DEVICES=(D2:DA:5E:86:61:8D)
+DEVICES=(D2:DA:5E:86:61:90)
 
 BTCTL=/usr/bin/bluetoothctl
 TAG=bt-le-hid-sleep
@@ -360,9 +360,83 @@ if [ "$limine_stale" -eq 1 ]; then
   note "REBOOT REQUIRED for the pstore cmdline to take effect"
 fi
 
+# --- 7. remote desktop: loopback only, reached through SSH ------------------
+#
+# krdpserver defaults to 0.0.0.0:3389, which exposed RDP to the whole LAN.
+# Policy: RDP is reached only through an SSH tunnel
+#   ssh -L 3389:127.0.0.1:3389 tifa    then connect the client to localhost:3389
+# krdpserversettings.kcfg has no listen-address key, so the address is forced
+# with a user-unit drop-in. Written as the user (no sudo): it lives under
+# ~/.config/systemd/user, which home-manager shares with unmanaged units.
+
+readonly KRDP_DROPIN="$HOME/.config/systemd/user/app-org.kde.krdpserver.service.d/loopback-only.conf"
+krdp_tmp=$(mktemp)
+cat >"$krdp_tmp" <<'PAYLOAD'
+# Remote desktop is reached only through an SSH tunnel
+# (ssh -L 3389:127.0.0.1:3389 tifa); never expose RDP on the LAN.
+# krdpserversettings.kcfg has no listen-address key, so override the CLI.
+[Service]
+ExecStart=
+ExecStart=/usr/bin/krdpserver --address 127.0.0.1
+PAYLOAD
+
+if [ -e "$KRDP_DROPIN" ] && cmp -s "$krdp_tmp" "$KRDP_DROPIN"; then
+  rm -f "$krdp_tmp"
+  note "unchanged  $KRDP_DROPIN"
+else
+  install -D -m 0644 "$krdp_tmp" "$KRDP_DROPIN"
+  rm -f "$krdp_tmp"
+  note "INSTALLED  $KRDP_DROPIN"
+  if systemctl --user daemon-reload 2>/dev/null &&
+    systemctl --user is-active --quiet app-org.kde.krdpserver.service; then
+    systemctl --user restart app-org.kde.krdpserver.service
+    note "RESTARTED  krdpserver (now loopback only)"
+  fi
+fi
+
+# --- 8. firewall: deny RDP from the network ---------------------------------
+#
+# Defense in depth behind section 7: if krdp ever binds 0.0.0.0 again (an
+# upstream unit rename would orphan the drop-in), ufw still drops 3389. The
+# rules files are world-readable, so the already-applied case needs no sudo.
+
+if command -v ufw >/dev/null 2>&1; then
+  if grep -q '^### tuple ### deny any 3389 ' /etc/ufw/user.rules 2>/dev/null &&
+    grep -q '^### tuple ### deny any 3389 ' /etc/ufw/user6.rules 2>/dev/null; then
+    note "unchanged  ufw deny 3389"
+  else
+    ensure_root
+    $SUDO ufw deny 3389 comment 'RDP via SSH tunnel only'
+    note "ADDED      ufw deny 3389"
+  fi
+else
+  note "skipped    ufw (not installed)"
+fi
+
 # --- drift checks -----------------------------------------------------------
 #
-# Non-fatal. These catch the two ways this script rots silently.
+# Non-fatal. These catch the ways this script rots silently.
+
+# krdp listening beyond loopback means section 7's drop-in is not applied
+# (unit renamed upstream, or the service started before daemon-reload).
+if command -v ss >/dev/null 2>&1; then
+  exposed=$(ss -Hltn 'sport = :3389' 2>/dev/null | awk '{print $4}' | grep -Ev '^(127\.0\.0\.1|\[::1\]):' || true)
+  if [ -n "$exposed" ]; then
+    warn "something listens on 3389 beyond loopback: $exposed"
+    warn "Check: systemctl --user cat app-org.kde.krdpserver.service"
+  fi
+fi
+
+# KDE Connect "Share input devices" opens a new InputCapture/RemoteDesktop
+# portal session on every reconnect, which is what produced the recurring KDE
+# "allow input/keyboard control" prompts. It is meant for desktop-to-desktop
+# sharing and does nothing for a phone. Per-device state lives in
+# ~/.config/kdeconnect/<device-id>/config, so a re-pair can turn it back on.
+if grep -lsq '^kdeconnect_shareinputdevicesEnabled=true' "$HOME"/.config/kdeconnect/*/config; then
+  warn "KDE Connect 'Share input devices' is enabled for a paired device —"
+  warn "expect repeated input-permission prompts. Disable it in KDE Connect"
+  warn "settings for that device."
+fi
 
 if command -v bluetoothctl >/dev/null 2>&1; then
   if ! bluetoothctl info "$MOUSE_MAC" >/dev/null 2>&1; then
