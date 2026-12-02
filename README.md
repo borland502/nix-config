@@ -483,7 +483,7 @@ Substantial sources and influences include:
 | [upstash/context7](https://github.com/upstash/context7) | Hosted library-documentation MCP integration. |
 | [awslabs/mcp](https://github.com/awslabs/mcp) | AWS Knowledge documentation MCP and the existing AWS API MCP tooling. |
 | [microsoft/playwright-mcp](https://github.com/microsoft/playwright-mcp) | Browser automation MCP with isolated browser sessions. |
-| [The Elements of Style (1918)](https://www.gutenberg.org/ebooks/37134) | Public-domain composition and usage principles adapted for technical documents. |
+| [The Elements of Style](https://www.gutenberg.org/ebooks/37134) | Public-domain composition and usage principles adapted for technical documents. |
 | [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style) | Inspiration for the document-scoped clarity and concision guidance. The local adaptation avoids loading the full book for each review. |
 | [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/) | Default technical-writing style for the shared editorial workflow. |
 | [vale-cli/vale](https://github.com/vale-cli/vale) and [vale-cli/Microsoft](https://github.com/vale-cli/Microsoft) | Prose checker and pinned Microsoft rule package used by `editorial-lint`. The rule archive includes its MIT license. |

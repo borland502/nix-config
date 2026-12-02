@@ -37,7 +37,7 @@ for simple words does not justify changing literal identifiers.
 
 ## Sources and automation
 
-- [The Elements of Style (1918)](https://www.gutenberg.org/ebooks/37134):
+- [The Elements of Style](https://www.gutenberg.org/ebooks/37134):
   composition and usage principles.
 - [Elements of Style agent skill](https://github.com/obra/the-elements-of-style/blob/main/skills/writing-clearly-and-concisely/SKILL.md):
   the inspiration for this narrowly scoped adaptation.
