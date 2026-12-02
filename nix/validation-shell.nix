@@ -14,6 +14,7 @@ pkgs.mkShell {
     jq
     markdownlint-cli2
     nix
+    nodejs # tests/test_gmessages_helpers.py runs the skill's page helper offline
     python3
     ripgrep
     ruff
