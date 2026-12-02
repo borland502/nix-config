@@ -46,8 +46,8 @@ editorial-lint report.md
 editorial-lint page.html notes.txt
 ```
 
-The helper accepts explicit Markdown, HTML, and plain-text files and emits Vale
-JSON; it does not rewrite files. It uses its packaged configuration, independent
+The helper accepts explicit Markdown, HTML, XHTML, and plain-text files and emits
+Vale JSON; it does not rewrite files. It uses its packaged configuration, independent
 of the current project's `.vale.ini`. It rejects directories, unsupported binary
 formats, and arbitrary flags. Use `vale` directly for custom configurations.
 The built-in spelling rule is disabled in this default to avoid treating
@@ -58,7 +58,8 @@ Apply only changes that preserve meaning. Recheck changed sources; report
 unresolved findings when material. Do not install tools or alter project rules
 just to obtain a clean report. If the checker is unavailable, complete the
 editorial review and state that automated checks were not run. Vale provides
-style checks, not comprehensive grammar validation.
+style checks, not comprehensive grammar validation. XHTML uses the HTML parser;
+review XML validity, Confluence macros, and CDATA separately.
 
 ## Preserve the output format
 
@@ -75,7 +76,7 @@ style checks, not comprehensive grammar validation.
   extraction can lose reading order or hyphenation and scans need OCR.
   Apply verified corrections through a PDF-editing or reconstruction workflow,
   then inspect every final page. Do not claim a text check validates layout.
-- **Markdown/HTML sources:** Preserve code, links, anchors, and renderer-specific
+- **Markdown/HTML/XHTML sources:** Preserve code, links, anchors, and renderer-specific
   structure; use the Markdown skill when applicable.
 
 Before delivery, compare the revision with the original for technical meaning

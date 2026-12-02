@@ -75,6 +75,42 @@ class EditorialLintTests(unittest.TestCase):
         alerts = json.loads(result.stdout)[str(source)]
         self.assertTrue(any(a["Check"] == "Microsoft.Wordiness" for a in alerts))
 
+    def test_xhtml_lints_prose_skips_markup_and_preserves_source(self):
+        text = """<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en">
+<head>
+<title>Guide</title>
+<style>/* utilize */</style>
+<script>const example = "utilize";</script>
+</head>
+<body>
+<p data-example="utilize">Use <code>utilize</code> &amp; read the guide.<br /></p>
+<pre><code>utilize --in-order-to</code></pre>
+<!-- utilize -->
+</body>
+</html>
+"""
+        source = self.write("page with spaces.xhtml", text)
+        for prose in ("", "<p>In order to proceed, utilize the client.</p>"):
+            with self.subTest(prose=prose):
+                source.write_text(text.replace("</body>", prose + "\n</body>"))
+                original = source.read_bytes()
+                result = self.run_check(source)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertEqual(result.stderr, "")
+                findings = json.loads(result.stdout)
+                if prose:
+                    self.assertTrue(
+                        any(
+                            a["Check"] == "Microsoft.Wordiness"
+                            for a in findings[str(source)]
+                        )
+                    )
+                else:
+                    self.assertFalse(any(findings.values()))
+                self.assertEqual(source.read_bytes(), original)
+
     def test_error_findings_preserve_vale_exit_status(self):
         source = self.write("error.md", "It does not run.\n")
         result = self.run_check(source)

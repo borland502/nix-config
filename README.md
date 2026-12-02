@@ -372,7 +372,7 @@ requirements, and uncertainty. Its trigger excludes ordinary chat, commit
 messages, and code comments.
 
 Home Manager installs Vale and `editorial-lint`. The helper checks explicit
-Markdown, HTML, or plain-text files against the pinned Microsoft style rules:
+Markdown, HTML, XHTML, or plain-text files against the pinned Microsoft style rules:
 
 ```bash
 editorial-lint README.md
@@ -395,6 +395,8 @@ identifiers. The editorial pass still checks spelling.
 
 For Word and PDF, check a source or extracted review copy, then apply corrections
 through the document workflow. Inspect the rendered result before delivery.
+XHTML uses [Vale's HTML parser](https://docs.vale.sh/formats/html); this checks
+prose, not XML validity. Review Confluence macros and CDATA separately.
 For Confluence, preserve macros, links, and code bodies when applying prose edits.
 
 ## Formatting and validation

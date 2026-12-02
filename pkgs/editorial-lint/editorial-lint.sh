@@ -5,7 +5,7 @@ setopt err_exit no_unset pipe_fail
 
 usage() {
 	printf '%s\n' 'Usage: editorial-lint FILE...' \
-		'Check .md, .markdown, .html, .htm, or .txt sources with Vale/Microsoft.' \
+		'Check .md, .markdown, .html, .htm, .xhtml, or .txt sources with Vale/Microsoft.' \
 		'Outputs Vale JSON; preserves Vale exit status. Does not edit files.' \
 		'Use ./ before a relative filename beginning with a dash.'
 }
@@ -25,7 +25,7 @@ for source_file; do
 		printf 'editorial-lint: expected a source file, got option: %s\n' "$source_file" >&2
 		exit 2
 		;;
-	*.md | *.markdown | *.html | *.htm | *.txt) ;;
+	*.md | *.markdown | *.html | *.htm | *.xhtml | *.txt) ;;
 	*)
 		printf 'editorial-lint: unsupported source format: %s\n' "$source_file" >&2
 		exit 2
