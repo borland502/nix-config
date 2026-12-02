@@ -1,8 +1,9 @@
-# Nix Configuration
+# Nix configuration
 
-Cross-platform personal configuration for NixOS, macOS, WSL, and native
-Windows. Nix and Home Manager own packages and services; chezmoi deploys
-dotfiles, encrypted project overlays, and agent tooling.
+This repository manages personal configurations for NixOS, macOS, Windows
+Subsystem for Linux (WSL), and native Windows. Nix and Home Manager manage
+packages and services. Chezmoi deploys dotfiles, encrypted project overlays,
+and agent tooling.
 
 ## Highlights
 
@@ -25,17 +26,18 @@ cd ~/.config/nix
 direnv allow
 ```
 
-To install missing baseline tools and go-task explicitly before entering the dev shell, run:
+If baseline tools or go-task are missing, install them before entering the dev shell:
 
 ```bash
 bash ./install.sh --tools-only
 ```
 
-This installs missing git and curl with apt when available, and installs go-task to `~/.local/bin` if needed. It does not run the full bootstrap.
+This installs missing git and curl through apt when available. It also installs
+go-task to `~/.local/bin` if needed, without running the full bootstrap.
 
-The `.envrc` loads the flake environment. Non-interactive tools must use
-`direnv exec ~/.config/nix <command>`; changing the working directory alone
-does not load it.
+The `.envrc` loads the flake environment. Non-interactive tools must run
+commands through `direnv exec ~/.config/nix <command>`. Changing the working
+directory alone doesn't load the environment.
 
 ### Linux and WSL
 
@@ -61,11 +63,13 @@ nix develop
 task switch             # auto-detects darwin
 ```
 
-Use Terminal.app for `task upgrade`, `task home-switch`, rollback, and other
-commands that activate configuration or modify applications too. This keeps
-sudo interactive and uses Terminal's existing macOS app-management permissions.
-Terminal must have the required Privacy & Security permission; an embedded
-agent terminal or an allocated PTY does not provide the same application context.
+Use Terminal.app for every activation or application change, including
+`task upgrade`, `task home-switch`, and rollback. This keeps sudo interactive
+and uses Terminal's existing macOS app-management permissions.
+
+Terminal must have the required Privacy & Security permission. An embedded
+agent terminal or allocated pseudoterminal (PTY) doesn't provide the same
+application context.
 
 ### Native Windows
 
@@ -104,10 +108,12 @@ Override platform detection with `HOST=<target>`, for example
 `task switch HOST=linux`. Short aliases include `task linux`, `task darwin`,
 and `task wsl`.
 
-`task switch` takes a safety snapshot when supported, records this repository as
-the chezmoi source, formats and generates agent instructions, then applies chezmoi
-before building and activating the detected host. `task home-switch` also applies
-chezmoi before activation, without formatting or generating instructions.
+`task switch` takes a safety snapshot when supported and records this repository
+as the chezmoi source. It then formats files, generates agent instructions, and
+applies chezmoi before building and activating the detected host.
+
+`task home-switch` also applies chezmoi before activation. It skips formatting
+and instruction generation.
 
 ## Repository layout
 
@@ -146,8 +152,9 @@ path but must not repeat private endpoints, repository layouts, or values.
 
 ## Secrets
 
-Structured secrets live in `secrets/*.yaml` and are decrypted by the Home
-Manager SOPS module. Secret-bearing dotfiles use chezmoi age encryption.
+Structured secrets live in `secrets/*.yaml`. The Home Manager SOPS module
+decrypts them during activation. Dotfiles that contain secrets use chezmoi age
+encryption.
 
 ```bash
 sops secrets/example.yaml
@@ -178,9 +185,9 @@ Chezmoi deploys helpers to `~/.local/bin`. Detailed usage lives in
 | `jira-get` / `confluence-get` | Authenticated reads with response validation |
 | `confluence-page` | Guarded Confluence page and attachment operations |
 
-Project-only helpers and skills are deployed from encrypted chezmoi sources.
-They can compose these public primitives without exposing project topology in
-this repository.
+Chezmoi deploys project-only helpers and skills from encrypted sources. Those
+helpers can use the public tools without exposing private project structure
+in this repository.
 
 Python helpers share `agent_tools` modules, and shell hooks share source-only
 libraries under `~/.local/lib`. See [Shared helper libraries](docs/helper-libraries.md)
@@ -188,7 +195,7 @@ for loading rules and offline fixture checks.
 
 Linux desktop sessions receive a default `SUDO_ASKPASS` dispatcher. Agents can
 use `sudo -A` to request a graphical password dialog when a display and helper
-are available; an existing `SUDO_ASKPASS` is preserved. See
+are available. The configuration preserves an existing `SUDO_ASKPASS`. See
 [Graphical sudo authentication](docs/sudo-askpass.md) for setup and limitations.
 
 ### Cache audits
@@ -206,18 +213,19 @@ cache-scan --audit                 # 30-day remediation view
 
 `--audit` keeps three evidence classes separate: actual native tool errors,
 heuristic failure signals, and recursively discovered script-artifact families.
-Dependency and build trees are excluded so repeated one-off automation is
-visible without counting vendored code.
+The audit excludes dependency and build trees, making repeated one-off
+automation visible without counting vendored code.
 
 Claude's SessionEnd cache statistics require a readable transcript and skip
-missing paths. Older statistics may contain aggregate totals mislabeled as
-individual sessions; see [Agent token-cost levers](docs/agent-token-cost-levers.md).
+missing paths. Older statistics may label aggregate totals as individual
+sessions. See [Agent token-cost levers](docs/agent-token-cost-levers.md).
 
 ## AI tooling
 
 `chezmoi/dot_config/instructions/agent-defaults.md` is the concise source for
 always-on behavior. `agent-reference.md` holds details loaded only on demand.
-Generated Claude and Copilot instruction files must not be edited by hand.
+Edit that source and regenerate the Claude and Copilot instruction files.
+Never edit the generated files by hand.
 
 ```bash
 task generate:agent-instructions
@@ -229,33 +237,33 @@ task check:model-agnostic
 ```
 
 Shared skills live under `ai-tools/skills/`. Claude loads them through the local
-`nix-config-tools` plugin; Copilot receives linked skills and agent definitions.
+`nix-config-tools` plugin. Copilot receives linked skills and agent definitions.
 On macOS, Codex receives individual skill links rather than a linked parent
 directory so its discovery boundary remains explicit. Keep project-specific
 skills in the project's discovery directory instead of the global set.
 
-Agent CLIs that move faster than nixpkgs are installed by chezmoi's onchange
-installer and refreshed by `task agents:update`. They are intentionally not
-pinned in the flake.
+Chezmoi's onchange installer installs agent CLIs that release faster than
+nixpkgs can package them. Run `task agents:update` to refresh them. The flake
+doesn't pin these CLIs.
 
 ### Model tiers and permissions
 
 The configured session default is the high tier. Claude uses the `opus` alias
 without versioned alias overrides. Copilot's default and a fresh Codex config
-use the `sol` family; `terra` and `luna` provide the mid and low tiers.
+use the `sol` family. The `terra` and `luna` families provide the mid and low tiers.
 Specialist agents still select a tier by role.
 
 [model-tiers.nix](home-manager/lib/model-tiers.nix) defines the OpenAI model
 families and minimum versions. At Home Manager activation,
 [resolve-model-tiers.py](scripts/resolve-model-tiers.py) selects the newest
 listed version in each family from the locally cached Codex model catalog.
-If no catalog is readable, it uses the configured floors. This does not fetch
-a fresh catalog or independently check Copilot availability: CLI/catalog
-updates and activation are still needed to adopt newer versions.
+If no catalog is readable, the resolver uses the configured minimum versions.
+It doesn't fetch a fresh catalog or check Copilot availability. Update the
+CLI/catalog and activate the configuration to adopt newer versions.
 
 On macOS, activation updates versioned Codex choices within their existing
 family, preserves explicit aliases, and provides managed `mid.config.toml` and
-`low.config.toml` profiles. Existing unmanaged profile files are left alone:
+`low.config.toml` profiles. It leaves existing unmanaged profile files unchanged:
 
 ```bash
 codex --profile mid
@@ -277,29 +285,32 @@ settings survive later activations.
 - Cache compression runs asynchronously after a turn, alongside the existing
   session and tool-use capture hooks.
 - The brainstorming workflow follows the Superpowers v7.0.2 update, with local
-  model-tier guidance and cache-based plan/spec destinations. Workflow skills
+  model-tier guidance and cache destinations for plans and specifications. Workflow skills
   also distinguish lasting regression coverage from disposable implementation
   tests.
 
-The format and shell-guidance hooks are wired for Claude; they are not a claim
-of equivalent behavior in Codex or Copilot. Upstream skill reconciliation is
-deliberate: `/reconcile-audit` reports drift before a requested re-sync.
+Claude uses the format and shell-guidance hooks. Codex and Copilot don't
+necessarily provide equivalent behavior. Use `/reconcile-audit` to inspect
+upstream skill drift before requesting a re-sync.
 
 ### MCP tools and skill evaluations
 
 [Serena](https://github.com/oraios/serena) supplies symbol lookup, references,
-and targeted code edits through a local MCP server. Home Manager installs
+and targeted code edits through a local Model Context Protocol (MCP) server. Home Manager installs
 `serena` and `serena-mcp`, configures Copilot CLI, and seeds missing user-level
-entries for Claude Code and macOS Codex. Existing Claude/Codex server entries
-are preserved. Start a new agent session after activation to load the tools.
+entries for Claude Code and macOS Codex. It preserves existing Claude/Codex
+server entries. Start a new agent session after activation to load the tools.
 
 The launcher uses Serena 2.1.0 through uv with Nix Python 3.13. Its compact
-REPL interface starts over stdio with the dashboard disabled and discovers the
-project from the client's working directory. Run `serena --help` for project
-setup options. First use downloads Python dependencies; individual language
-servers may need additional downloads or project-specific configuration.
+REPL interface communicates over stdio and discovers the project from the
+client's working directory. The dashboard is off. Run `serena --help` for
+project setup options.
 
-The same clients receive three complementary MCP servers:
+First use downloads Python dependencies. Individual language servers may need
+additional downloads or project-specific configuration.
+
+The same clients receive three complementary MCP servers, including one for
+Amazon Web Services (AWS) documentation:
 
 | Server | Purpose | Connection |
 | --- | --- | --- |
@@ -310,14 +321,14 @@ The same clients receive three complementary MCP servers:
 Documentation queries go to the respective hosted service. Playwright MCP
 0.0.86 runs through the managed `playwright-mcp` launcher, uses the installed
 Google Chrome on macOS and Nix Chromium on Linux, and puts generated output
-under `~/.cache/codex/playwright-mcp`. Its isolated sessions do not reuse your
+under `~/.cache/codex/playwright-mcp`. Its isolated sessions don't reuse your
 normal browser profile. The existing Playwright CLI skill remains available
 for repeatable shell-based browser workflows.
 
 [Skillgrade](https://github.com/mgechev/skillgrade) runs repeatable tasks to
 check how well agent skills work. The managed `skillgrade` launcher uses
-version 0.5.0 with a private Nix Node runtime; it leaves the shell's nvm choice
-intact. npm downloads its dependencies on first use. The included
+version 0.5.0 with a private Nix Node runtime, preserving the shell's nvm choice.
+npm downloads its dependencies on first use. The included
 [shell-pitfalls evaluation](evals/shell-pitfalls) checks command behavior with
 awkward filenames and verifies that unrelated files survive:
 
@@ -327,28 +338,64 @@ task eval:skills:validate   # check the reference solution; no model calls
 task eval:skills            # run one model-backed trial
 ```
 
-Model-backed evaluation is explicit and uses the selected agent's credentials;
-ordinary lint and build tasks do not run it. Results and temporary workspaces
+Model-backed evaluation requires an explicit invocation and uses the selected
+agent's credentials. Ordinary lint and build tasks don't run it. Results and temporary workspaces
 stay under `~/.cache/codex/skillgrade`. See the evaluation's README for options
 and the difference between validating a grader and measuring an agent.
 
 ## Editor and report tools
 
-VS Code profiles and their extensions are managed by Nix. The Nix and Shell
-profiles include Task support; YAML and Markdown linting are shared across
-profiles, and the Go, Python, Java and NodeJS profiles include REST Client.
-Formatters are selected per profile, and Ruff discovers project configuration
-normally. Settings Sync excludes the Nix-managed settings and extension IDs;
-other synced data remains subject to VS Code's sync configuration. Apply changes
-through the normal Home Manager workflow rather than editing managed settings.
+Nix manages VS Code profiles and their extensions. All profiles share YAML and
+Markdown linting. The Nix and Shell profiles include Task support, and the Go,
+Python, Java, and NodeJS profiles include REST Client. Each profile selects its
+formatters. Ruff discovers project configuration normally.
+
+Settings Sync excludes the Nix-managed settings and extension IDs. VS Code's
+sync configuration still controls other synced data. Apply changes through
+Home Manager rather than editing managed settings.
 
 The managed VS Code Java extension keeps language-server and runtime paths at
-machine scope so project settings cannot redirect them to a missing JDK. The
+machine scope. Project settings can't redirect them to a missing Java
+Development Kit (JDK). The
 project's build still controls its target Java version.
 
 The repository's [htmlpdf package](pkgs/htmlpdf) renders report PDFs and checks
 their layout. Its default report profile uses readable footer text. Agent
 document skills provide the corresponding authoring and verification workflow.
+
+### Shared editorial review
+
+The [document-editorial skill](ai-tools/skills/document-editorial/SKILL.md)
+reviews grammar, style, and readability for Confluence pages, Word documents,
+PDFs, and standalone document sources. It preserves technical meaning, commands,
+requirements, and uncertainty. Its trigger excludes ordinary chat, commit
+messages, and code comments.
+
+Home Manager installs Vale and `editorial-lint`. The helper checks explicit
+Markdown, HTML, or plain-text files against the pinned Microsoft style rules:
+
+```bash
+editorial-lint README.md
+editorial-lint report.md page.html notes.txt
+task editorial-lint:check
+```
+
+The helper returns Vale JSON and leaves the source files unchanged. The Nix
+package includes Microsoft rules v0.15.2 with a verified checksum, so checks
+need no runtime downloads. Its packaged configuration leaves project settings
+unchanged. Use the project's checker or Vale directly when a project has its
+own style guide.
+
+Review each finding before editing. For example, the Microsoft rules suggest
+replacing “agent” with “personal digital assistant,” which changes the meaning
+in this repository. Keep established technical terms. Style suggestions are
+advisory, and Vale doesn't provide a complete grammar or factual review.
+The default disables Vale's spelling rule to avoid flagging technical
+identifiers. The editorial pass still checks spelling.
+
+For Word and PDF, check a source or extracted review copy, then apply corrections
+through the document workflow. Inspect the rendered result before delivery.
+For Confluence, preserve macros, links, and code bodies when applying prose edits.
 
 ## Formatting and validation
 
@@ -382,8 +429,9 @@ size, model-agnostic skill metadata, and public-repository secret hygiene.
 
 ## Shell scripts
 
-New scripts are zsh. The floor is zsh 5.9, the version macOS ships as `/bin/zsh`, so a
-script runs the same on a stock Mac, NixOS, WSL and any Home Manager host.
+Write new scripts in zsh, targeting version 5.9 or later. macOS ships that
+version as `/bin/zsh`, so scripts can run on a stock Mac, NixOS, WSL, and any
+Home Manager host.
 
 ```zsh
 #!/usr/bin/env -S zsh -f
@@ -392,13 +440,13 @@ emulate -R zsh
 setopt err_exit no_unset pipe_fail
 ```
 
-- bash is limited to `install.sh` and the legacy scripts in `scripts/bash-allowlist.txt`.
-  `install.sh` is the bootstrap: it runs before zsh is guaranteed, so it must work
-  under bash 3.2 (`tests/test_install_bootstrap.py`). Scripts built by Nix
+- Use bash only for `install.sh` and the legacy scripts in `scripts/bash-allowlist.txt`.
+  The bootstrap must work even when zsh isn't installed. Keep it compatible
+  with bash 3.2 (`tests/test_install_bootstrap.py`). Scripts built by Nix
   (`writeShellApplication`) keep nixpkgs bash.
-- The `-f` in the shebang keeps your `~/.zshenv` from rewriting the PATH the script was given.
+- The `-f` in the shebang keeps your `~/.zshenv` from rewriting the script's inherited PATH.
 - `task lint:sh` checks zsh with `zsh -n` and `shfmt` (zsh dialect). ShellCheck has no zsh
-  support. shfmt cannot parse a few zsh short forms (`for k v in`, `for x (…)`,
+  support. shfmt can't parse a few zsh short forms (`for k v in`, `for x (…)`,
   `repeat N { }`, `${~x}`/`${=x}`/`${^x}`), so use the long forms.
 - Inside a function, `$0` is the function's name: capture `script=${0:A}` at the top.
   Split lines with the quoted form `${(f)"$(cmd)"}`.
@@ -418,25 +466,29 @@ passes. Repository-owned packages expose their own namespaced `task` checks.
 
 ## License and credits
 
-The configuration is personal and public; reuse it selectively rather than as
-a drop-in host configuration. Third-party skill origins and licenses are
-recorded in each skill's frontmatter and upstream notices.
+This is a public, personal configuration. Reuse the parts that fit your system
+rather than treating it as a drop-in host configuration. Skill metadata,
+references, and upstream notices identify third-party sources and licenses.
 
 Substantial sources and influences include:
 
-| Repository | Contribution to this configuration |
+| Source | Contribution to this configuration |
 | --- | --- |
-| [obra/superpowers](https://github.com/obra/superpowers) | Adapted planning, brainstorming, debugging, testing, review, and subagent workflows; the current brainstorming refresh follows v7.0.2. |
-| [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code) | Source for ECC-marked operational skills and inspiration for formatter/linter feedback after edits; the local hooks are implemented for this repository's tools and boundaries. |
-| [anthropics/skills](https://github.com/anthropics/skills) | A separately registered upstream Claude marketplace; document skills are loaded from upstream rather than copied into this repository. |
+| [obra/superpowers](https://github.com/obra/superpowers) | Planning, brainstorming, debugging, testing, review, and subagent workflows. The brainstorming adaptation follows v7.0.2. |
+| [affaan-m/everything-claude-code](https://github.com/affaan-m/everything-claude-code) | Operational skills marked ECC and inspiration for feedback from formatters and linters. The local hooks follow this repository's tools and boundaries. |
+| [anthropics/skills](https://github.com/anthropics/skills) | A separate upstream Claude marketplace. It supplies document skills without copying them into this repository. |
 | [kepano/obsidian-skills](https://github.com/kepano/obsidian-skills) | Origin of the adapted Defuddle skill for extracting readable web content. |
 | [oraios/serena](https://github.com/oraios/serena) | Local MCP code navigation and editing, connected to the managed coding-agent clients. |
 | [mgechev/skillgrade](https://github.com/mgechev/skillgrade) | Behavioral evaluation runner for the repository's skill fixtures and reference-solution checks. |
 | [upstash/context7](https://github.com/upstash/context7) | Hosted library-documentation MCP integration. |
 | [awslabs/mcp](https://github.com/awslabs/mcp) | AWS Knowledge documentation MCP and the existing AWS API MCP tooling. |
 | [microsoft/playwright-mcp](https://github.com/microsoft/playwright-mcp) | Browser automation MCP with isolated browser sessions. |
+| [The Elements of Style (1918)](https://www.gutenberg.org/ebooks/37134) | Public-domain composition and usage principles adapted for technical documents. |
+| [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style) | Inspiration for the document-scoped clarity and concision guidance. The local adaptation avoids loading the full book for each review. |
+| [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/) | Default technical-writing style for the shared editorial workflow. |
+| [vale-cli/vale](https://github.com/vale-cli/vale) and [vale-cli/Microsoft](https://github.com/vale-cli/Microsoft) | Prose checker and pinned Microsoft rule package used by `editorial-lint`. The rule archive includes its MIT license. |
 
 The [chezmoi externals](chezmoi/.chezmoiexternal.toml.tmpl) also retain upstream
 checkouts for reconciliation and project-specific guidance. These credits
-describe actual use or adaptation; each upstream retains its own license and
+describe actual use or adaptation. Each upstream retains its own license and
 terms.

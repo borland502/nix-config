@@ -8,6 +8,7 @@
 # Registration is explicit: a directory is not a package until it is listed
 # here, so a scratch directory can never become part of the build.
 pkgs: {
+  editorial-lint = pkgs.callPackage ./editorial-lint {};
   gopwgen = pkgs.callPackage ./gopwgen {};
   htmlpdf = pkgs.python3.pkgs.callPackage ./htmlpdf {};
   shop-scan = pkgs.callPackage ./shop-scan {};

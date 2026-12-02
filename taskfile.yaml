@@ -23,6 +23,9 @@ includes:
   # Tools built from this repo. Each owns a standalone Taskfile that also works
   # when its directory is opened on its own: `task gopwgen:check`, or
   # `cd pkgs/gopwgen && task check`.
+  editorial-lint:
+    taskfile: ./pkgs/editorial-lint/Taskfile.yml
+    dir: ./pkgs/editorial-lint
   gopwgen:
     taskfile: ./pkgs/gopwgen/Taskfile.yml
     dir: ./pkgs/gopwgen
