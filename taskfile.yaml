@@ -38,6 +38,9 @@ includes:
   technitium-dash:
     taskfile: ./pkgs/technitium-dash/Taskfile.yml
     dir: ./pkgs/technitium-dash
+  vale:
+    taskfile: ./pkgs/vale/Taskfile.yml
+    dir: ./pkgs/vale
   wordgen:
     taskfile: ./pkgs/wordgen/Taskfile.yml
     dir: ./pkgs/wordgen

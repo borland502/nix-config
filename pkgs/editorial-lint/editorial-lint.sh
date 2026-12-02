@@ -4,8 +4,9 @@ emulate -R zsh
 setopt err_exit no_unset pipe_fail
 
 usage() {
-	printf '%s\n' 'Usage: editorial-lint FILE...' \
-		'Check .md, .markdown, .html, .htm, .xhtml, or .txt sources with Vale/Microsoft.' \
+	printf '%s\n' 'Usage: editorial-lint [--profile NAME] FILE...' \
+		'Check .md, .markdown, .html, .htm, .xhtml, or .txt sources with Vale.' \
+		'Profiles: microsoft (default), google, redhat. Put the option before files.' \
 		'Outputs Vale JSON; preserves Vale exit status. Does not edit files.' \
 		'Use ./ before a relative filename beginning with a dash.'
 }
@@ -14,6 +15,30 @@ if [ "$ARGC" -eq 1 ] && [ "$1" = "--help" ]; then
 	usage
 	exit 0
 fi
+editorial_profile=microsoft
+case "${1-}" in
+--profile)
+	if [ "$ARGC" -lt 2 ]; then
+		printf '%s\n' 'editorial-lint: --profile requires a name' >&2
+		exit 2
+	fi
+	editorial_profile="$2"
+	shift 2
+	;;
+--profile=*)
+	editorial_profile="${1#--profile=}"
+	shift
+	;;
+esac
+
+case "$editorial_profile" in
+microsoft | google | redhat) ;;
+*)
+	printf 'editorial-lint: unknown profile: %s\n' "$editorial_profile" >&2
+	exit 2
+	;;
+esac
+
 if [ "$ARGC" -eq 0 ]; then
 	usage >&2
 	exit 2
@@ -37,4 +62,4 @@ for source_file; do
 	fi
 done
 
-exec "@vale@" --config="@config@" --output=JSON "$@"
+exec "@vale@" --config="@profiles@/$editorial_profile.ini" --output=JSON "$@"

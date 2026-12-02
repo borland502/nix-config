@@ -371,33 +371,51 @@ PDFs, and standalone document sources. It preserves technical meaning, commands,
 requirements, and uncertainty. Its trigger excludes ordinary chat, commit
 messages, and code comments.
 
-Home Manager installs Vale and `editorial-lint`. The helper checks explicit
-Markdown, HTML, XHTML, or plain-text files against the pinned Microsoft style rules:
+Home Manager installs Vale 3.29.0 and `editorial-lint`. The helper checks explicit
+Markdown, HTML, XHTML, or plain-text files using one selected style profile:
+
+| Profile | Suggested use |
+| --- | --- |
+| `microsoft` (default) | General technical documents and user-facing instructions |
+| `google` | Developer guides, API documentation, and technical READMEs |
+| `redhat` | Formal product documentation and administration guides |
 
 ```bash
 editorial-lint README.md
 editorial-lint report.md page.html notes.txt
+editorial-lint --profile google api-guide.md
+editorial-lint --profile redhat operations.xhtml
 task editorial-lint:check
 ```
 
-The helper returns Vale JSON and leaves the source files unchanged. The Nix
-package includes Microsoft rules v0.15.2 with a verified checksum, so checks
-need no runtime downloads. Its packaged configuration leaves project settings
-unchanged. Use the project's checker or Vale directly when a project has its
-own style guide.
+Choose a profile for the audience and purpose, and keep it across exports of the
+same document. Put `--profile` before filenames. The helper returns Vale JSON
+and leaves sources unchanged. Use the project's checker or Vale directly when
+a project has its own style guide.
+
+The Nix packages pin Vale 3.29.0, Microsoft v0.15.2, Google v0.7.2, RedHat v688,
+and proselint v0.4.0 with verified checksums. Checking sources needs no runtime
+downloads. The helper's packaged configurations leave project settings unchanged.
+
+Each profile runs one primary guide plus two proselint checks for ambiguous
+noon/midnight times and redundant time wording. Other proselint rules stay off.
+To reduce identifier noise, the profiles disable `Vale.Spelling`,
+`Google.Spelling`, and `RedHat.Spelling`. Other terminology checks still apply.
+They also disable Red Hat's repeated-word check because Vale supplies one.
+The editorial pass still checks spelling.
 
 Review each finding before editing. For example, the Microsoft rules suggest
 replacing “agent” with “personal digital assistant,” which changes the meaning
 in this repository. Keep established technical terms. Style suggestions are
 advisory, and Vale doesn't provide a complete grammar or factual review.
-The default disables Vale's spelling rule to avoid flagging technical
-identifiers. The editorial pass still checks spelling.
+See the [profile reference](ai-tools/skills/document-editorial/references/profiles.md)
+for rule choices, exceptions, and custom configurations.
 
 For Word and PDF, check a source or extracted review copy, then apply corrections
 through the document workflow. Inspect the rendered result before delivery.
-XHTML uses [Vale's HTML parser](https://docs.vale.sh/formats/html); this checks
-prose, not XML validity. Review Confluence macros and CDATA separately.
-For Confluence, preserve macros, links, and code bodies when applying prose edits.
+XHTML uses [Vale's HTML parser](https://docs.vale.sh/formats/html). Review XML
+validity, Confluence macros, and CDATA separately. Preserve macros, links, and
+code bodies when applying prose edits.
 
 ## Formatting and validation
 
@@ -488,7 +506,10 @@ Substantial sources and influences include:
 | [The Elements of Style](https://www.gutenberg.org/ebooks/37134) | Public-domain composition and usage principles adapted for technical documents. |
 | [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style) | Inspiration for the document-scoped clarity and concision guidance. The local adaptation avoids loading the full book for each review. |
 | [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/) | Default technical-writing style for the shared editorial workflow. |
-| [vale-cli/vale](https://github.com/vale-cli/vale) and [vale-cli/Microsoft](https://github.com/vale-cli/Microsoft) | Prose checker and pinned Microsoft rule package used by `editorial-lint`. The rule archive includes its MIT license. |
+| [vale-cli/vale](https://github.com/vale-cli/vale) and [vale-cli/Microsoft](https://github.com/vale-cli/Microsoft) | Pinned prose checker and default Microsoft rule package. Both include their MIT licenses. |
+| [Google developer documentation style guide](https://developers.google.com/style) and [vale-cli/Google](https://github.com/vale-cli/Google) | Selectable developer-documentation profile with the rule package's MIT notice. |
+| [Red Hat supplementary style guide](https://redhat-documentation.github.io/supplementary-style-guide/) and [Vale at Red Hat](https://github.com/redhat-documentation/vale-at-red-hat) | Selectable product-documentation profile with upstream notices and the MIT license. |
+| [vale-cli/proselint](https://github.com/vale-cli/proselint) | Two supplemental time-wording checks. The archive retains its BSD redistribution notice. |
 
 The [chezmoi externals](chezmoi/.chezmoiexternal.toml.tmpl) also retain upstream
 checkouts for reconciliation and project-specific guidance. These credits

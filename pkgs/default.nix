@@ -13,5 +13,6 @@ pkgs: {
   htmlpdf = pkgs.python3.pkgs.callPackage ./htmlpdf {};
   shop-scan = pkgs.callPackage ./shop-scan {};
   technitium-dash = pkgs.python3.pkgs.callPackage ./technitium-dash {};
+  vale = pkgs.callPackage ./vale {};
   wordgen = pkgs.callPackage ./wordgen {};
 }

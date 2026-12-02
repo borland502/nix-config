@@ -38,20 +38,23 @@ or remove a negative condition merely to make a sentence positive.
 
 ## Check source text
 
-Use the project's configured prose checker when one exists. Otherwise the
-Nix-managed `editorial-lint` supplies Vale with pinned Microsoft rules:
+Use the project's configured prose checker when one exists. Otherwise,
+`editorial-lint` offers pinned Microsoft (default), Google, and Red Hat profiles.
+Read [profile selection](references/profiles.md) for audience guidance, rule
+exceptions, and custom configurations. Honor the chosen guide and keep it across
+Confluence, Word, and PDF exports.
 
 ```sh
 editorial-lint report.md
-editorial-lint page.html notes.txt
+editorial-lint --profile google page.xhtml notes.txt
 ```
 
-The helper accepts explicit Markdown, HTML, XHTML, and plain-text files and emits
-Vale JSON; it does not rewrite files. It uses its packaged configuration, independent
-of the current project's `.vale.ini`. It rejects directories, unsupported binary
-formats, and arbitrary flags. Use `vale` directly for custom configurations.
-The built-in spelling rule is disabled in this default to avoid treating
-technical identifiers as misspellings; review spelling in the editorial pass.
+The helper accepts explicit Markdown, HTML, XHTML, and plain-text files. It emits
+Vale JSON without rewriting sources. Its packaged configuration is independent
+of the project's `.vale.ini`. Put `--profile` before files; unsupported options,
+directories, and binary formats are rejected. `Vale.Spelling`, `Google.Spelling`,
+and `RedHat.Spelling` are disabled; other term rules still apply. Review spelling
+and technical identifiers in the editorial pass.
 
 Inspect the findings, including suggestions even when exit status is zero.
 Apply only changes that preserve meaning. Recheck changed sources; report

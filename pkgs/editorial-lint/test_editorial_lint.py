@@ -111,6 +111,103 @@ class EditorialLintTests(unittest.TestCase):
                     self.assertFalse(any(findings.values()))
                 self.assertEqual(source.read_bytes(), original)
 
+    def test_profiles_select_one_guide_for_each_supported_format(self):
+        prose = "I use the client. It does not run. It doesn't run."
+        for extension in ("md", "markdown", "html", "htm", "xhtml", "txt"):
+            content = (
+                f"<p>{prose}</p>"
+                if extension in ("html", "htm", "xhtml")
+                else prose
+            )
+            source = self.write(f"profile.{extension}", content)
+            original = source.read_bytes()
+            default = self.run_check(source)
+            explicit = self.run_check("--profile", "microsoft", source)
+            self.assertEqual(explicit.returncode, default.returncode)
+            self.assertEqual(explicit.stdout, default.stdout)
+            for profile, style, expected in (
+                ("microsoft", "Microsoft", "Microsoft.Contractions"),
+                ("google", "Google", "Google.FirstPerson"),
+                ("redhat", "RedHat", "RedHat.Contractions"),
+            ):
+                with self.subTest(extension=extension, profile=profile):
+                    result = self.run_check(f"--profile={profile}", source)
+                    self.assertIn(result.returncode, (0, 1), result.stderr)
+                    self.assertEqual(result.stderr, "")
+                    checks = {
+                        alert["Check"]
+                        for alert in json.loads(result.stdout)[str(source)]
+                    }
+                    self.assertIn(expected, checks)
+                    primary = {
+                        check.split(".")[0]
+                        for check in checks
+                        if check.split(".")[0] in ("Microsoft", "Google", "RedHat")
+                    }
+                    self.assertEqual(primary, {style})
+                    self.assertEqual(source.read_bytes(), original)
+
+    def test_only_curated_supplements_run_in_each_profile(self):
+        source = self.write(
+            "time.md",
+            "Meet at 12 PM and 3 PM in the afternoon. "
+            "At the end of the day, it may work.\n",
+        )
+        for profile in ("microsoft", "google", "redhat"):
+            with self.subTest(profile=profile):
+                result = self.run_check("--profile", profile, source)
+                self.assertIn(result.returncode, (0, 1), result.stderr)
+                self.assertEqual(result.stderr, "")
+                alerts = json.loads(result.stdout)[str(source)]
+                for alert in alerts:
+                    if alert["Check"] == "proselint.DateRedundancy":
+                        self.assertNotIn("always night", alert["Message"])
+                supplements = {
+                    alert["Check"]: alert["Severity"]
+                    for alert in alerts
+                    if alert["Check"].startswith("proselint.")
+                }
+                self.assertEqual(
+                    supplements,
+                    {
+                        "proselint.DateMidnight": "warning",
+                        "proselint.DateRedundancy": "warning",
+                    },
+                )
+
+    def test_redhat_repetition_is_reported_once(self):
+        source = self.write("repeat.md", "The the client runs.\n")
+        result = self.run_check("--profile", "redhat", source)
+        self.assertIn(result.returncode, (0, 1), result.stderr)
+        self.assertEqual(result.stderr, "")
+        alerts = json.loads(result.stdout)[str(source)]
+        repeats = [
+            alert
+            for alert in alerts
+            if alert["Check"] in ("Vale.Repetition", "RedHat.RepeatedWords")
+        ]
+        self.assertEqual(len(repeats), 1, alerts)
+        self.assertEqual(repeats[0]["Check"], "Vale.Repetition")
+
+    def test_rejects_invalid_or_misplaced_profile_options(self):
+        source = self.write("guide.md", "Use the client.\n")
+        for args in (
+            ("--profile",),
+            ("--profile", "google"),
+            ("--profile=", source),
+            ("--profile", "../google", source),
+            ("--profile", "unknown", source),
+            ("--profile", "Google", source),
+            ("--profile", "--help", source),
+            ("--profile", "google", "--profile", "redhat", source),
+            (source, "--profile", "google"),
+            ("--config=other.ini", source),
+        ):
+            with self.subTest(args=args):
+                result = self.run_check(*args)
+                self.assertEqual(result.returncode, 2, result.stdout + result.stderr)
+                self.assertTrue(result.stderr.strip())
+
     def test_error_findings_preserve_vale_exit_status(self):
         source = self.write("error.md", "It does not run.\n")
         result = self.run_check(source)
