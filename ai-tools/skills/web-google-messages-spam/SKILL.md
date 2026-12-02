@@ -45,7 +45,8 @@ block-only. `stopPlan` in the helper applies this rule.
    each line, and `await __gm.peek(i)` every `picture`, `unknown` or doubtful
    thread.
 3. `__gm.target([row indices])` freezes the targets and prints each plan,
-   `STOP` or `BLOCK-ONLY` with the reason.
+   `STOP` or `BLOCK-ONLY` with the reason, 12 at a time; `__gm.plans(12)` and
+   so on show the rest. Read every plan before acting.
 4. Run 4–5 targets per `browser_batch`. A batch stops on its first error, which
    is the safety net. For a STOP target: `await __gm.open(k)`, then `computer`
    key `cmd+a`, type `STOP`, key `Enter`, then `await __gm.finish(k)`. Send

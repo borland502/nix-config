@@ -84,6 +84,8 @@
   gm.stopPlan = (row, now = new Date(), maxDays = 90) => {
     if (!gm.isStranger(row.sender)) return { stop: false, why: "not a stranger" };
     if (row.sender.includes("@")) return { stop: false, why: "email sender" };
+    // Any reply to a wrong-number opener tells the scammer the number is live.
+    if (row.cat === "scam-opener") return { stop: false, why: "scam opener" };
     const when = gm.parseListDate(row.when, now);
     if (!when) return { stop: false, why: "unknown age" };
     const age = Math.floor((now - when) / 86400000);
@@ -133,12 +135,25 @@
       .map((r) => `${r.i}|${r.sender}|${r.when}|${r.cat}|${gm.sanitize(r.snippet, width)}`)
       .join("\n");
 
-  gm.openRow = async (i) => {
-    items()[i].querySelector("a").click();
-    await sleep(2000);
+  // Row indices are the ones triage printed. Looking them up in that snapshot
+  // and opening by its saved href keeps a newly arrived message, which shifts
+  // the live list, from swapping in an unrelated thread.
+  const cand = (i) => {
+    const r = (gm.cands || []).find((c) => c.i === i);
+    if (!r) throw new Error(`row ${i} is not a triage candidate: run triage again`);
+    return r;
   };
 
-  // Opens thread i (marks it read) and returns its first and last text.
+  const openHref = async (href, ms, label) => {
+    const a = document.querySelector(`a[href="${href}"]`);
+    if (!a) throw new Error(`${label} not in list`);
+    a.click();
+    await sleep(ms);
+  };
+
+  gm.openRow = (i) => openHref(cand(i).href, 2000, `row ${i}`);
+
+  // Opens candidate i (marks it read) and returns its first and last text.
   gm.peek = async (i, head = 140, tail = 140) => {
     await gm.openRow(i);
     const pane = document.querySelector("mws-messages-list");
@@ -146,19 +161,26 @@
     return `${i} ${text.slice(0, head)} ... ${text.slice(-tail)}`;
   };
 
-  // Freezes the chosen row indices into targets with a STOP or block-only plan.
+  // Freezes the chosen candidates into targets with a STOP or block-only plan
+  // and prints the first page of plans.
   gm.target = (indices, now = new Date()) => {
-    const rows = gm.rows();
-    gm.t = indices.map((i, k) => ({ k, ...rows[i], ...gm.stopPlan(rows[i], now) }));
-    return gm.t.map((x) => `${x.k}|${x.sender}|${x.stop ? "STOP" : "BLOCK-ONLY"} ${x.why}`).join("\n");
+    const picked = indices.map((i) => cand(i));
+    gm.t = picked.map((r, k) => ({ k, ...r, ...gm.stopPlan(r, now) }));
+    const stops = gm.t.filter((x) => x.stop).length;
+    return `targets ${gm.t.length} stop ${stops} block-only ${gm.t.length - stops}\n${gm.plans(0)}`;
+  };
+
+  // Pages the frozen plans, "k|row|sender|plan", to stay under the output cap.
+  gm.plans = (start = 0, n = 12) => {
+    const lines = gm.t.slice(start, start + n)
+      .map((x) => `${x.k}|${x.i}|${x.sender}|${x.stop ? "STOP" : "BLOCK-ONLY"} ${x.why}`);
+    const rest = gm.t.length - start - n;
+    return lines.join("\n") + (rest > 0 ? `\n${rest} more: __gm.plans(${start + n})` : "");
   };
 
   const openTarget = async (k) => {
     const x = gm.t[k];
-    const a = document.querySelector(`a[href="${x.href}"]`);
-    if (!a) throw new Error(`missing ${k}`);
-    a.click();
-    await sleep(2300);
+    await openHref(x.href, 2300, `target ${k}`);
     return x;
   };
 

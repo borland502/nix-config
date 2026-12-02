@@ -162,9 +162,57 @@ class DateAndStopPlanTests(unittest.TestCase):
             {"sender": "Pat Example", "when": "Tue"},
             {"sender": "(555) 010-0004", "when": "Picture"},
             {"sender": "55501", "when": "Nov 20"},
+            # Recent, but a reply would confirm the number to a scammer.
+            {"sender": "(555) 010-0005", "when": "Tue", "cat": "scam-opener"},
         ]
         got = run_node(f"{json.dumps(rows)}.map(r => gm.stopPlan(r, now).stop)")
-        self.assertEqual(got, [True, False, False, False, False, False, True])
+        self.assertEqual(got, [True, False, False, False, False, False, True, False])
+
+
+def candidate(i: int, cat: str = "commercial") -> dict[str, object]:
+    return {
+        "i": i,
+        "sender": f"(555) 010-{i:04d}",
+        "when": "Tue",
+        "href": f"/web/conversations/{i}",
+        "cat": cat,
+    }
+
+
+class TargetTests(unittest.TestCase):
+    def run_target(self, cands: list[dict[str, object]], body: str) -> object:
+        return run_node(f"(() => {{ gm.cands = {json.dumps(cands)}; {body} }})()")
+
+    def test_targets_resolve_through_triage_snapshot(self) -> None:
+        got = self.run_target(
+            [candidate(3), candidate(7, "scam-opener")],
+            "const out = gm.target([7, 3], now);"
+            "let err = ''; try { gm.target([5], now); } catch (e) { err = e.message; }"
+            "return { out, hrefs: gm.t.map(x => x.href), err };",
+        )
+        self.assertEqual(
+            got["out"].split("\n"),
+            [
+                "targets 2 stop 1 block-only 1",
+                "0|7|(555) 010-0007|BLOCK-ONLY scam opener",
+                "1|3|(555) 010-0003|STOP 1d old",
+            ],
+        )
+        # A failed call leaves the earlier targets frozen.
+        self.assertEqual(got["hrefs"], ["/web/conversations/7", "/web/conversations/3"])
+        self.assertIn("row 5 is not a triage candidate", got["err"])
+
+    def test_plans_page_under_output_cap(self) -> None:
+        got = self.run_target(
+            [candidate(i) for i in range(30)],
+            "const first = gm.target([...Array(30).keys()], now);"
+            "return { first, last: gm.plans(24) };",
+        )
+        first = got["first"].split("\n")
+        self.assertEqual(len(first), 14)
+        self.assertEqual(first[-1], "18 more: __gm.plans(12)")
+        self.assertLess(len(got["first"]), 900)
+        self.assertEqual(len(got["last"].split("\n")), 6)
 
 
 if __name__ == "__main__":

@@ -22,8 +22,12 @@ produces when Google changes the page.
   are sender, snippet, then a timestamp label: `Now`, `3 min`, `7:18 AM`, a
   weekday, `Nov 25` or `12/9/24`. An empty snippet means the timestamp follows
   the sender directly; `__gm.rows()` handles that.
-- Each row's `a[href]` is a stable conversation link. Targets are opened by
-  href, so a list that reorders after a block does not misdirect a step.
+- Each row's `a[href]` is a stable conversation link. `triage` saves each
+  candidate's index and href; `peek` and `target` look indices up in that
+  snapshot and open threads by href. A new message or a block that reorders
+  the live list therefore cannot swap in another sender. An index that is not
+  a candidate throws `not a triage candidate`; re-run `triage` and re-read the
+  pages.
 - **Load more conversations** is a plain button at the end of the list.
   `loadAll` clicks it up to 12 times per call, waiting 2.5 s per page, and
   reports `done` once the button is gone.
