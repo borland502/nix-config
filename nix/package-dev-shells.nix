@@ -43,7 +43,7 @@ in {
           with p; [
             mypy
             playwright
-            pymupdf
+            registry.htmlpdf.pymupdf
             markdown-it-py
             mdit-py-plugins
             pygments

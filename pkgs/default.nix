@@ -10,7 +10,9 @@
 pkgs: {
   editorial-lint = pkgs.callPackage ./editorial-lint {};
   gopwgen = pkgs.callPackage ./gopwgen {};
-  htmlpdf = pkgs.python3.pkgs.callPackage ./htmlpdf {};
+  htmlpdf = pkgs.python3.pkgs.callPackage ./htmlpdf {
+    pymupdf = pkgs.python3.pkgs.callPackage ./htmlpdf/pymupdf.nix {};
+  };
   shop-scan = pkgs.callPackage ./shop-scan {};
   technitium-dash = pkgs.python3.pkgs.callPackage ./technitium-dash {};
   vale = pkgs.callPackage ./vale {};

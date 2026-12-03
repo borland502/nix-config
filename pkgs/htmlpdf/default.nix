@@ -139,7 +139,7 @@ in
 
       # Every package module and asset must be inside the one-file archive.
       pyi-archive_viewer -l -r "$out/bin/htmlpdf" > archive-contents.txt
-      for entry in htmlpdf htmlpdf.cli src/htmlpdf/assets/*; do
+      for entry in htmlpdf htmlpdf.cli htmlpdf.artifacts htmlpdf.form_commands htmlpdf.forms src/htmlpdf/assets/*; do
         entry="''${entry#src/}"
         if ! grep -qF ", '$entry'" archive-contents.txt; then
           echo "htmlpdf: the executable is missing $entry" >&2
@@ -152,6 +152,15 @@ in
       # importlib.resources; a stand-in browser that exits at once then stops the
       # conversion, and --keep-html leaves the staged page to inspect.
       mkdir install-check
+      "$out/bin/htmlpdf" form fields tests/fixtures/sample-form.pdf --json install-check/fields.json
+      grep -qF '"signerSignature"' install-check/fields.json
+      "$out/bin/htmlpdf" form edit-text tests/fixtures/sample-form.pdf -o install-check/edited.pdf \
+        --page 2 --find "Interim Manager" --replace "Manager" --preview none
+      printf '%s' '{"printName":"Install Check","agree":true}' > install-check/values.json
+      "$out/bin/htmlpdf" form fill install-check/edited.pdf install-check/values.json \
+        -o install-check/filled.pdf --preview none
+      "$out/bin/htmlpdf" form compare tests/fixtures/sample-form.pdf install-check/filled.pdf \
+        --strict --preview none
       cp tests/fixtures/guide.md install-check/guide.md
       if "$out/bin/htmlpdf" convert install-check/guide.md --chrome "$(type -P false)" --keep-html 2>install-check/stderr.txt; then
         echo "htmlpdf: conversion succeeded with a browser that cannot start" >&2
@@ -173,9 +182,11 @@ in
     disallowedRequisites = pythonBuildInputs;
     removeReferencesTo = pythonBuildInputs;
 
+    passthru = {inherit pymupdf;};
+
     meta = {
-      description = "Convert HTML or Markdown documents to print-ready PDFs";
+      description = "Convert HTML and Markdown to PDF and work with existing PDF forms";
       mainProgram = "htmlpdf";
-      platforms = lib.platforms.linux ++ lib.platforms.darwin;
+      platforms = pymupdf.meta.platforms;
     };
   }
