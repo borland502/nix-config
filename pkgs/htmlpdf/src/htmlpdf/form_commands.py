@@ -49,7 +49,6 @@ def _output(source: Path, output: str | None) -> Path:
     target = _resolve(output)
     if target == source:
         raise FormError("output must differ from the input; keep the original for comparison")
-    target.parent.mkdir(parents=True, exist_ok=True)
     return target
 
 
@@ -65,8 +64,11 @@ def _report_path(value: str | None, *protected: Path) -> Path | None:
     result = _resolve(value)
     _different(result, *protected)
     for path in protected:
+        if path in result.parents or result in path.parents:
+            raise FormError("report and protected paths must not contain one another")
         preview = path.with_name(f"{path.stem}-preview")
-        if result == preview or preview in result.parents:
+        lock = preview.with_name(f".{preview.name}.lock")
+        if result == lock or lock in result.parents or result == preview or preview in result.parents:
             raise FormError("report path must be outside preview directories")
     return result
 
@@ -118,6 +120,7 @@ def _candidate(
     doc: pymupdf.Document, output: Path, *, preview: bool, protected: tuple[Path, ...], report: Path | None = None
 ) -> Iterator[Path]:
     preview_dir = output.with_name(f"{output.stem}-preview")
+    output.parent.mkdir(parents=True, exist_ok=True)
     with preview_directory_lock(preview_dir), ExitStack() as rollback:
         if preview:
             validate_form_preview(output, protected)

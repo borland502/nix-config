@@ -111,6 +111,16 @@ def test_reports_cannot_replace_inputs_or_output(tmp_path):
     assert form.read_bytes() == original
 
 
+@pytest.mark.parametrize("report_name", ["out.pdf/report.json", ".out-preview.lock"])
+def test_report_collision_has_no_side_effects(tmp_path, report_name):
+    form = build_form(tmp_path / "form.pdf")
+    output = tmp_path / "new" / "out.pdf"
+    report = tmp_path / "new" / report_name
+    result = htmlpdf("form", "edit-text", str(form), "-o", str(output), *EDIT, "--report-json", str(report))
+    assert result.returncode != 0
+    assert not (tmp_path / "new").exists()
+
+
 def test_fill_rejects_values_output_collision(tmp_path):
     form = build_form(tmp_path / "form.pdf")
     values = tmp_path / "values.json"

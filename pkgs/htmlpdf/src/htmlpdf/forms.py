@@ -75,8 +75,18 @@ def field_xref(doc: pymupdf.Document, widget: pymupdf.Widget) -> int:
 
 
 def field_flags(doc: pymupdf.Document, widget: pymupdf.Widget) -> int:
-    kind, value = doc.xref_get_key(field_xref(doc, widget), "Ff")
-    return int(value) if kind == "int" else 0
+    xref = field_xref(doc, widget)
+    seen: set[int] = set()
+    while xref not in seen:
+        seen.add(xref)
+        kind, value = doc.xref_get_key(xref, "Ff")
+        if kind == "int":
+            return int(value)
+        kind, parent = doc.xref_get_key(xref, "Parent")
+        if kind != "xref":
+            return 0
+        xref = int(parent.split()[0])
+    raise FormError("cycle in field ancestry while resolving flags")
 
 
 def _rect(rect: pymupdf.Rect) -> tuple[float, float, float, float]:
@@ -125,12 +135,29 @@ def _xrefs(doc: pymupdf.Document, kind: str, value: str) -> list[int]:
 def form_settings(doc: pymupdf.Document) -> dict[str, Any]:
     """Form-wide settings and the top-level field order (what PDFBox's getFields() returns)."""
     catalog = doc.pdf_catalog()
-    names = []
-    for xref in _xrefs(doc, *doc.xref_get_key(catalog, "AcroForm/Fields")):
+    roots = _xrefs(doc, *doc.xref_get_key(catalog, "AcroForm/Fields"))
+    # Page and widget positions identify terminal widgets across PDF compaction.
+    widgets = {}
+    for page_index in range(doc.page_count):
+        page = doc[page_index]
+        for widget_index, widget in enumerate(page.widgets()):
+            widgets[widget.xref] = (page_index + 1, widget_index)
+    tree: list[dict[str, Any]] = []
+    pending: list[tuple[int, int | None]] = [(xref, None) for xref in reversed(roots)]
+    seen: set[int] = set()
+    while pending:
+        xref, parent = pending.pop()
+        if xref in seen:
+            raise FormError("form field tree contains a repeated reference")
+        seen.add(xref)
         kind, title = doc.xref_get_key(xref, "T")
-        names.append(title if kind == "string" else "")
+        node = len(tree)
+        tree.append({"name": title if kind == "string" else "", "parent": parent, "widget": widgets.get(xref)})
+        kids = _xrefs(doc, *doc.xref_get_key(xref, "Kids"))
+        pending.extend((child, node) for child in reversed(kids))
     return {
-        "fields": names,
+        "fields": [entry["name"] for entry in tree if entry["parent"] is None],
+        "field_tree": tree,
         "need_appearances": doc.xref_get_key(catalog, "AcroForm/NeedAppearances")[1],
         "sig_flags": doc.xref_get_key(catalog, "AcroForm/SigFlags")[1],
         "default_appearance": doc.xref_get_key(catalog, "AcroForm/DA")[1],
@@ -208,6 +235,8 @@ def edit_text(
     if not wanted:
         raise FormError("--find must contain visible text")
     page = doc[page_number - 1]
+    if any(annot.type[0] == pymupdf.PDF_ANNOT_REDACT for annot in (page.annots() or ())):
+        raise FormError("page contains a pending redaction")
     hits = page.search_for(find)
     if len(hits) != 1:
         raise FormError(f"expected one match for {find!r} on page {page_number}, found {len(hits)}; use a longer --find")
@@ -243,6 +272,10 @@ def edit_text(
         note = f"standard font {font_used} stands in for {span['font']}; pass --fontfile for the exact face"
     if origin[0] + font.text_length(new_line, fontsize=size) > page.rect.x1:
         raise FormError(f"{new_line!r} would run past the right edge of page {page_number}")
+    replacement_rect = pymupdf.Rect(line_rect.x0, line_rect.y0, origin[0] + font.text_length(new_line, fontsize=size), line_rect.y1)
+    for widget in page.widgets():
+        if (replacement_rect + (-1, -1, 1, 1)).intersects(widget.rect):
+            raise FormError(f"the replacement overlaps form field {widget.field_name!r}")
 
     before = Counter(page_lines(page))
     page.add_redact_annot(line_rect)
@@ -311,6 +344,8 @@ def compare_forms(old: pymupdf.Document, new: pymupdf.Document) -> dict[str, Any
     for number in shared_pages:
         if old[number].rect != new[number].rect:
             issue("page_size_changed", "error", f"{tuple(old[number].rect)} became {tuple(new[number].rect)}", number + 1)
+        if old[number].rotation != new[number].rotation:
+            issue("page_rotation_changed", "error", "page rotation changed", number + 1)
 
     before, after = field_contract(old), field_contract(new)
     old_keyed, new_keyed = _keyed(before), _keyed(after)
@@ -337,6 +372,10 @@ def compare_forms(old: pymupdf.Document, new: pymupdf.Document) -> dict[str, Any
     old_settings, new_settings = form_settings(old), form_settings(new)
     if old_settings["fields"] != new_settings["fields"] and sorted(old_settings["fields"]) == sorted(new_settings["fields"]):
         issue("form_field_order_changed", "error", "the form's top-level field list is in a different order")
+    elif old_settings["fields"] != new_settings["fields"]:
+        issue("form_fields_changed", "error", "the form's top-level field list changed")
+    elif old_settings["field_tree"] != new_settings["field_tree"]:
+        issue("field_tree_changed", "error", "field hierarchy or widget associations changed")
     for setting in ("need_appearances", "sig_flags", "default_appearance"):
         if old_settings[setting] != new_settings[setting]:
             issue("form_setting_changed", "warning", f"{setting} {old_settings[setting]!r} became {new_settings[setting]!r}")
@@ -425,6 +464,9 @@ def capture_flattened_widgets(doc: pymupdf.Document, values: dict[str, Any]) -> 
         page = doc[index]
         for widget in page.widgets():
             if widget.field_name in values:
+                kind, flags = doc.xref_get_key(widget.xref, "F")
+                if kind == "int" and int(flags) & (1 | 2 | 32):
+                    raise FormError(f"cannot flatten hidden or invisible field {widget.field_name!r}")
                 rect = tuple(widget.rect)
                 pixels = page.get_pixmap(clip=widget.rect, alpha=False).samples
                 captured.append((widget.field_name, index, rect, pixels))
@@ -442,6 +484,10 @@ def verify_fill(doc: pymupdf.Document, values: dict[str, Any], *, read_only: boo
             for name, index, rect, pixels in appearances:
                 if index >= doc.page_count or doc[index].get_pixmap(clip=pymupdf.Rect(rect), alpha=False).samples != pixels:
                     problems.append(f"{name!r} appearance differs after flattening on page {index + 1}")
+                elif not isinstance(values[name], bool) and normalize_text(str(values[name])):
+                    text = normalize_text(doc[index].get_text("text", clip=pymupdf.Rect(rect)))
+                    if normalize_text(str(values[name])) not in text:
+                        problems.append(f"{name!r} value is not present in its flattened region on page {index + 1}")
             return problems
         problems.append("widget appearances were not captured before flattening")
         return problems

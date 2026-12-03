@@ -216,3 +216,107 @@ def test_flatten_verification_rejects_value_only_elsewhere(tmp_path):
         doc.save(tmp_path / "flat.pdf")
     with pymupdf.open(tmp_path / "flat.pdf") as flat:
         assert verify_fill(flat, values, read_only=False, flattened=True, appearances=captured)
+
+
+def test_edit_refuses_existing_redaction(tmp_path):
+    with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
+        page = doc[1]
+        page.add_redact_annot((10, 10, 30, 30))
+        with pytest.raises(FormError, match="redaction"):
+            edit_text(doc, 2, "Interim", "")
+        assert len(list(page.annots())) == 1
+
+
+def test_inherited_flags_survive_read_only(tmp_path):
+    from htmlpdf.forms import field_flags, field_xref
+
+    with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
+        page = doc[1]
+        widget = next(w for w in page.widgets() if w.field_name == "printName")
+        field = field_xref(doc, widget)
+        parent = doc.get_new_xref()
+        doc.update_object(parent, f"<< /T (group) /Ff 4098 /Kids [{field} 0 R] >>")
+        doc.xref_set_key(field, "Parent", f"{parent} 0 R")
+        doc.xref_set_key(field, "Ff", "null")
+        refs = doc.xref_get_key(doc.pdf_catalog(), "AcroForm/Fields")[1]
+        doc.xref_set_key(doc.pdf_catalog(), "AcroForm/Fields", refs.replace(f"{field} 0 R", f"{parent} 0 R"))
+        with pymupdf.open(stream=doc.tobytes(), filetype="pdf") as nested:
+            page = nested[1]
+            widget = next(w for w in page.widgets() if w.field_name == "group.printName")
+            assert field_flags(nested, widget) == 4098
+            fill_form(nested, {"group.printName": "Pat"}, read_only=True)
+            with pymupdf.open(stream=nested.tobytes(), filetype="pdf") as saved:
+                saved_page = saved[1]
+                saved_widget = next(w for w in saved_page.widgets() if w.field_name == "group.printName")
+                assert field_flags(saved, saved_widget) == 4099
+
+
+def test_inherited_flags_reject_parent_cycles(tmp_path):
+    from htmlpdf.forms import field_flags, field_xref
+
+    with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
+        page = doc[1]
+        widget = next(w for w in page.widgets() if w.field_name == "printName")
+        field = field_xref(doc, widget)
+        doc.xref_set_key(field, "Ff", "null")
+        doc.xref_set_key(field, "Parent", f"{field} 0 R")
+        with pytest.raises(FormError, match="cycle"):
+            field_flags(doc, widget)
+
+
+def test_flatten_verification_rejects_background_only_even_when_pixels_match():
+    with pymupdf.open() as doc:
+        page = doc.new_page()
+        page.insert_text((40, 100), "Requested Value")
+        rect = pymupdf.Rect(40, 150, 200, 175)
+        pixels = page.get_pixmap(clip=rect, alpha=False).samples
+        appearances = [("name", 0, tuple(rect), pixels)]
+        problems = verify_fill(doc, {"name": "Requested Value"}, read_only=False,
+                               flattened=True, appearances=appearances)
+        assert any("not present" in problem for problem in problems)
+
+
+@pytest.mark.parametrize("flags", [1, 2, 32])
+def test_flatten_refuses_unpainted_widget(tmp_path, flags):
+    from htmlpdf.forms import capture_flattened_widgets
+
+    with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
+        page = doc[1]
+        widget = next(w for w in page.widgets() if w.field_name == "printName")
+        doc.xref_set_key(widget.xref, "F", str(flags))
+        fill_form(doc, {"printName": "Hidden Value"})
+        with pytest.raises(FormError, match="flatten"):
+            capture_flattened_widgets(doc, {"printName": "Hidden Value"})
+
+
+def test_compare_detects_field_tree_loss_and_rotation(tmp_path):
+    source = build_form(tmp_path / "form.pdf")
+    with pymupdf.open(source) as old, pymupdf.open(source) as new:
+        new.xref_set_key(new.pdf_catalog(), "AcroForm/Fields", "[]")
+        new[1].set_rotation(180)
+        codes = {issue["code"] for issue in compare_forms(old, new)["issues"] if issue["severity"] == "error"}
+        assert {"form_fields_changed", "page_rotation_changed"} <= codes
+
+
+def test_edit_refuses_replacement_extending_into_widget(tmp_path):
+    with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
+        page = doc[1]
+        widget = pymupdf.Widget()
+        widget.field_name = "nearby"
+        widget.field_type = pymupdf.PDF_WIDGET_TYPE_TEXT
+        widget.rect = pymupdf.Rect(220, 185, 400, 205)
+        page.add_widget(widget)
+        with pytest.raises(FormError, match="overlaps"):
+            edit_text(doc, 2, "Interim Manager", "A much longer replacement that reaches the field")
+
+
+def test_compare_detects_a_widget_disconnected_from_the_field_tree(tmp_path):
+    from htmlpdf.forms import field_xref
+
+    source = build_form(tmp_path / "form.pdf")
+    with pymupdf.open(source) as original, pymupdf.open(source) as changed:
+        page = changed[1]
+        widget = next(w for w in page.widgets() if w.field_name == "printName")
+        changed.xref_set_key(field_xref(changed, widget), "Kids", "[]")
+        result = compare_forms(original, changed)
+        assert "field_tree_changed" in {issue["code"] for issue in result["issues"]}
