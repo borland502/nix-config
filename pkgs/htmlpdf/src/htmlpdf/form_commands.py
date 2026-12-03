@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import sys
+import unicodedata
 import shutil
 import tempfile
 from contextlib import ExitStack, contextmanager
@@ -47,14 +49,38 @@ def _output(source: Path, output: str | None) -> Path:
     if not output:
         raise FormError("-o/--output is required")
     target = _resolve(output)
-    if target == source:
+    if _path_contains(target, source) and _path_contains(source, target):
         raise FormError("output must differ from the input; keep the original for comparison")
     return target
 
 
+def _path_contains(parent: Path, child: Path) -> bool:
+    """Compare components using the filesystem rules of their existing parent."""
+    if len(parent.parts) > len(child.parts):
+        return False
+    current = Path(parent.anchor)
+    for left, right in zip(parent.parts[1:], child.parts[1:]):
+        probe = current
+        while not probe.exists() and probe != probe.parent:
+            probe = probe.parent
+        insensitive = False
+        if sys.platform == "darwin":
+            try:
+                insensitive = os.pathconf(probe, 11) == 0  # _PC_CASE_SENSITIVE
+            except OSError:
+                pass
+            left, right = unicodedata.normalize("NFD", left), unicodedata.normalize("NFD", right)
+        if insensitive:
+            left, right = left.casefold(), right.casefold()
+        if left != right:
+            return False
+        current /= left
+    return True
+
+
 def _different(target: Path, *protected: Path) -> None:
     for path in protected:
-        if target == path or (target.exists() and path.exists() and target.samefile(path)):
+        if (_path_contains(target, path) and _path_contains(path, target)) or (target.exists() and path.exists() and target.samefile(path)):
             raise FormError("output and report paths must differ from all input paths and each other")
 
 
@@ -64,11 +90,11 @@ def _report_path(value: str | None, *protected: Path) -> Path | None:
     result = _resolve(value)
     _different(result, *protected)
     for path in protected:
-        if path in result.parents or result in path.parents:
+        if _path_contains(path, result) or _path_contains(result, path):
             raise FormError("report and protected paths must not contain one another")
         preview = path.with_name(f"{path.stem}-preview")
         lock = preview.with_name(f".{preview.name}.lock")
-        if result == lock or lock in result.parents or result == preview or preview in result.parents:
+        if _path_contains(lock, result) or _path_contains(preview, result):
             raise FormError("report path must be outside preview directories")
     return result
 

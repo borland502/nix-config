@@ -277,6 +277,10 @@ def edit_text(
         if (replacement_rect + (-1, -1, 1, 1)).intersects(widget.rect):
             raise FormError(f"the replacement overlaps form field {widget.field_name!r}")
 
+    # Link rectangles include page rotation. Text and redactions use unrotated coordinates.
+    link_bounds = line_rect * page.rotation_matrix
+    if any(pymupdf.Rect(link["from"]).intersects(link_bounds) for link in page.get_links()):
+        raise FormError("the edited line overlaps a link")
     before = Counter(page_lines(page))
     page.add_redact_annot(line_rect)
     page.apply_redactions(
@@ -344,6 +348,9 @@ def compare_forms(old: pymupdf.Document, new: pymupdf.Document) -> dict[str, Any
     for number in shared_pages:
         if old[number].rect != new[number].rect:
             issue("page_size_changed", "error", f"{tuple(old[number].rect)} became {tuple(new[number].rect)}", number + 1)
+        for box in ("cropbox", "mediabox"):
+            if getattr(old[number], box) != getattr(new[number], box):
+                issue(f"page_{box}_changed", "error", f"{box} changed", number + 1)
         if old[number].rotation != new[number].rotation:
             issue("page_rotation_changed", "error", "page rotation changed", number + 1)
 
@@ -468,7 +475,12 @@ def capture_flattened_widgets(doc: pymupdf.Document, values: dict[str, Any]) -> 
                 if kind == "int" and int(flags) & (1 | 2 | 32):
                     raise FormError(f"cannot flatten hidden or invisible field {widget.field_name!r}")
                 rect = tuple(widget.rect)
-                pixels = page.get_pixmap(clip=widget.rect, alpha=False).samples
+                clip = widget.rect * page.rotation_matrix
+                if clip.is_empty or not page.rect.contains(clip):
+                    raise FormError(f"cannot flatten field {widget.field_name!r} outside the page")
+                pixels = page.get_pixmap(clip=clip, alpha=False).samples
+                if not pixels:
+                    raise FormError(f"cannot flatten field {widget.field_name!r} with an empty appearance")
                 captured.append((widget.field_name, index, rect, pixels))
     return captured
 
@@ -482,7 +494,10 @@ def verify_fill(doc: pymupdf.Document, values: dict[str, Any], *, read_only: boo
             problems.append("form fields remain after flattening")
         if appearances is not None:
             for name, index, rect, pixels in appearances:
-                if index >= doc.page_count or doc[index].get_pixmap(clip=pymupdf.Rect(rect), alpha=False).samples != pixels:
+                if (index >= doc.page_count or not pixels or
+                    (clip := pymupdf.Rect(rect) * doc[index].rotation_matrix).is_empty or
+                    not doc[index].rect.contains(clip) or
+                    doc[index].get_pixmap(clip=clip, alpha=False).samples != pixels):
                     problems.append(f"{name!r} appearance differs after flattening on page {index + 1}")
                 elif not isinstance(values[name], bool) and normalize_text(str(values[name])):
                     text = normalize_text(doc[index].get_text("text", clip=pymupdf.Rect(rect)))

@@ -121,6 +121,36 @@ def test_report_collision_has_no_side_effects(tmp_path, report_name):
     assert not (tmp_path / "new").exists()
 
 
+@pytest.mark.skipif(sys.platform != "darwin" or os.pathconf("/private/tmp", 11) != 0, reason="requires case-insensitive volume")
+@pytest.mark.parametrize("report_name", ["OUT.PDF/report.json", ".OUT-preview.lock", "OUT.PDF"])
+def test_case_alias_report_collision_has_no_side_effects(tmp_path, report_name):
+    form = build_form(tmp_path / "form.pdf")
+    output = tmp_path / "new" / "out.pdf"
+    result = htmlpdf("form", "edit-text", str(form), "-o", str(output), *EDIT,
+                     "--report-json", str(tmp_path / "new" / report_name))
+    assert result.returncode != 0
+    assert not (tmp_path / "new").exists()
+
+
+def test_path_validation_respects_case_sensitive_volume(tmp_path, monkeypatch):
+    from htmlpdf import form_commands
+
+    monkeypatch.setattr(form_commands.sys, "platform", "darwin")
+    monkeypatch.setattr(form_commands.os, "pathconf", lambda *_: 1)
+    output = tmp_path / "out.pdf"
+    assert form_commands._report_path(str(tmp_path / "OUT.PDF"), output) == tmp_path / "OUT.PDF"
+
+
+def test_path_validation_rejects_unicode_canonical_alias(tmp_path, monkeypatch):
+    from htmlpdf import form_commands
+    from htmlpdf.forms import FormError
+
+    monkeypatch.setattr(form_commands.sys, "platform", "darwin")
+    monkeypatch.setattr(form_commands.os, "pathconf", lambda *_: 0)
+    with pytest.raises(FormError):
+        form_commands._report_path(str(tmp_path / "cafe\u0301.pdf" / "report.json"), tmp_path / "café.pdf")
+
+
 def test_fill_rejects_values_output_collision(tmp_path):
     form = build_form(tmp_path / "form.pdf")
     values = tmp_path / "values.json"

@@ -298,6 +298,69 @@ def test_compare_detects_field_tree_loss_and_rotation(tmp_path):
         assert {"form_fields_changed", "page_rotation_changed"} <= codes
 
 
+def test_compare_detects_shifted_crop_box(tmp_path):
+    source = build_form(tmp_path / "form.pdf")
+    with pymupdf.open(source) as old, pymupdf.open(source) as new:
+        new[0].set_cropbox(pymupdf.Rect(75, 50, 500, 700))
+        old[0].set_cropbox(pymupdf.Rect(0, 0, 425, 650))
+        assert any(i["severity"] == "error" for i in compare_forms(old, new)["issues"])
+
+
+@pytest.mark.parametrize("rotation", [0, 90, 180, 270])
+def test_edit_refuses_link_overlapping_line_before_redaction(tmp_path, rotation):
+    source = build_form(tmp_path / "form.pdf")
+    with pymupdf.open(source) as doc:
+        page = doc[1]
+        page.insert_link({"kind": pymupdf.LINK_URI, "from": page.search_for("Interim Manager")[0], "uri": "https://example.com"})
+        page.set_rotation(rotation)
+        doc.save(tmp_path / "linked.pdf")
+    with pymupdf.open(tmp_path / "linked.pdf") as doc:
+        with pytest.raises(FormError, match="link"):
+            edit_text(doc, 2, "Interim Manager", "Manager")
+        assert len(doc[1].get_links()) == 1
+        assert "Interim Manager" in doc[1].get_text()
+
+
+def test_edit_keeps_nonintersecting_link(tmp_path):
+    source = build_form(tmp_path / "form.pdf")
+    with pymupdf.open(source) as doc:
+        page = doc[1]
+        page.insert_link({"kind": pymupdf.LINK_URI, "from": pymupdf.Rect(20, 20, 60, 40), "uri": "https://example.com"})
+        doc.save(tmp_path / "linked.pdf")
+    with pymupdf.open(tmp_path / "linked.pdf") as doc:
+        edit_text(doc, 2, "Interim Manager", "Manager")
+        doc.save(tmp_path / "edited.pdf")
+    with pymupdf.open(tmp_path / "edited.pdf") as doc:
+        assert [link["uri"] for link in doc[1].get_links()] == ["https://example.com"]
+
+
+def test_flatten_rotated_page_preserves_value(tmp_path):
+    from htmlpdf.forms import capture_flattened_widgets
+
+    values = {"printName": "Pat Example"}
+    with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
+        doc[1].set_rotation(270)
+        fill_form(doc, values)
+        appearances = capture_flattened_widgets(doc, values)
+        doc.bake(annots=False, widgets=True)
+        doc.save(tmp_path / "flat.pdf")
+    with pymupdf.open(tmp_path / "flat.pdf") as doc:
+        assert verify_fill(doc, values, read_only=False, flattened=True, appearances=appearances) == []
+
+
+def test_flatten_rejects_off_page_checkbox(tmp_path):
+    from htmlpdf.forms import capture_flattened_widgets
+
+    with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
+        page = doc[1]
+        widget = next(w for w in page.widgets() if w.field_name == "agree")
+        widget.rect = pymupdf.Rect(1000, 1000, 1020, 1020)
+        widget.update()
+        fill_form(doc, {"agree": True})
+        with pytest.raises(FormError, match="flatten"):
+            capture_flattened_widgets(doc, {"agree": True})
+
+
 def test_edit_refuses_replacement_extending_into_widget(tmp_path):
     with pymupdf.open(build_form(tmp_path / "form.pdf")) as doc:
         page = doc[1]
