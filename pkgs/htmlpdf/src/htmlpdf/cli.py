@@ -20,6 +20,7 @@ Usage:
   htmlpdf convert page.html [-o out.pdf] [options]
   htmlpdf convert notes.md  [-o out.pdf] [options]
   htmlpdf.py inspect out.pdf [--preview 1,3-4]
+  htmlpdf form fields|edit-text|compare|fill …   (existing fillable PDFs)
 
 Documents can steer the result with ordinary CSS: an `@media print` block, a
 `.page-break` (or `[data-htmlpdf-break]`) element to start a new page, and
@@ -40,7 +41,7 @@ import time
 import unicodedata
 from collections import defaultdict, deque
 from collections.abc import Collection, Iterator
-from contextlib import contextmanager, nullcontext
+from contextlib import contextmanager
 from functools import cache
 from importlib import resources
 from pathlib import Path
@@ -48,7 +49,10 @@ from typing import cast
 
 import pymupdf
 
+from htmlpdf import form_commands
+from htmlpdf.artifacts import parse_pages, preview_directory_lock, save_pdf_atomically, save_previews_atomically
 from htmlpdf.browser_checks import SOURCE_CHECKS_JS, WAIT_JS
+from htmlpdf.forms import FormError
 from htmlpdf.navigation import repair_named_links
 from htmlpdf.profiles import REPORT_LINK_COLOR, REPORT_MARGIN, write_template
 from htmlpdf.reporting import finish_report
@@ -471,86 +475,10 @@ def stage_html(source: Path, document: str) -> Path:
         return Path(staged.name)
 
 
-def save_pdf_atomically(doc: pymupdf.Document, output: Path) -> None:
-    descriptor, temporary_name = tempfile.mkstemp(
-        prefix=f".{output.stem}.htmlpdf-",
-        suffix=output.suffix,
-        dir=output.parent,
-    )
-    temporary = Path(temporary_name)
-    try:
-        os.close(descriptor)
-        temporary.unlink()
-        doc.save(temporary, garbage=3, deflate=True)
-        os.replace(temporary, output)
-    finally:
-        temporary.unlink(missing_ok=True)
 
 
-@contextmanager
-def preview_directory_lock(out_dir: Path) -> Iterator[None]:
-    import fcntl
-
-    lock_path = out_dir.with_name(f".{out_dir.name}.lock")
-    with lock_path.open("a", encoding="utf-8") as lock:
-        fcntl.flock(lock, fcntl.LOCK_EX)
-        try:
-            yield
-        finally:
-            fcntl.flock(lock, fcntl.LOCK_UN)
 
 
-def save_previews_atomically(
-    _document: pymupdf.Document, pdf_path: Path, pages: list[int], dpi: int, *, lock_held: bool = False, extras=None
-) -> Path:
-    """Render and publish previews from the PDF state protected by its output lock.
-
-    ``_document`` is deliberately not reused: it may be an older snapshot whose
-    path a concurrent converter has atomically replaced.
-    """
-    out_dir = pdf_path.with_name(f"{pdf_path.stem}-preview")
-    staged: Path | None = None
-    link: Path | None = None
-    published = False
-    previous: Path | None = None
-    try:
-        lock = nullcontext() if lock_held else preview_directory_lock(out_dir)
-        with lock:
-            staged = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}-", dir=out_dir.parent))
-            link = staged.with_name(f"{staged.name}-link")
-            current_document = pymupdf.open(pdf_path)
-            try:
-                for number in pages:
-                    current_document[number - 1].get_pixmap(dpi=dpi).save(staged / f"page-{number:02d}.png")
-                if extras:
-                    extras(current_document, staged)
-            finally:
-                current_document.close()
-
-            os.symlink(staged.name, link)
-            if out_dir.exists() and not out_dir.is_symlink():
-                previous = Path(tempfile.mkdtemp(prefix=f".{out_dir.name}-previous-", dir=out_dir.parent))
-                previous.rmdir()
-                os.replace(out_dir, previous)
-            elif out_dir.is_symlink():
-                candidate = out_dir.resolve()
-                if candidate.parent == out_dir.parent and candidate.name.startswith(f".{out_dir.name}-"):
-                    previous = candidate
-            try:
-                os.replace(link, out_dir)
-            except OSError:
-                if previous and previous.exists() and not out_dir.exists():
-                    os.replace(previous, out_dir)
-                raise
-            published = True
-    finally:
-        if link:
-            link.unlink(missing_ok=True)
-        if staged and not published:
-            shutil.rmtree(staged, ignore_errors=True)
-    if previous:
-        shutil.rmtree(previous, ignore_errors=True)
-    return out_dir
 
 
 def length_px(value: str) -> float:
@@ -678,19 +606,6 @@ def contrast_on_white(rgb: tuple[int, int, int]) -> float:
     return 1.05 / (0.2126 * r + 0.7152 * g + 0.0722 * b + 0.05)
 
 
-def parse_pages(spec: str, count: int) -> list[int]:
-    if spec in ("", "none"):
-        return []
-    if spec == "all":
-        return list(range(1, count + 1))
-    pages: list[int] = []
-    for part in spec.split(","):
-        if "-" in part:
-            start, end = part.split("-", 1)
-            pages.extend(range(int(start), int(end) + 1))
-        elif part.strip():
-            pages.append(int(part))
-    return [p for p in pages if 1 <= p <= count]
 
 
 def audit(pdf_path: Path, preview: str, dpi: int, pdf_fonts: bool = True, preview_lock_held: bool = False) -> None:
@@ -999,6 +914,8 @@ def main() -> None:
     t.add_argument("-o", "--output", required=True)
     t.set_defaults(func=lambda args: write_template(Path(args.output).expanduser()))
 
+    form_commands.register(sub)
+
     for command in (c, i):
         command.add_argument("--strict", action="store_true", help="exit 2 for quality errors; keep PDF and diagnostics")
         command.add_argument("--expected-pages", type=int, help="fail validation if the page count differs")
@@ -1007,7 +924,7 @@ def main() -> None:
         command.add_argument("--compare-to", help="previous preview manifest.json for visual page comparison")
 
     argv = sys.argv[1:]
-    if argv and argv[0] not in {"convert", "inspect", "template", "-h", "--help"}:
+    if argv and argv[0] not in {"convert", "inspect", "template", "form", "-h", "--help"}:
         argv = ["convert", *argv]
     args = parser.parse_args(argv)
     if args.command == "convert":
@@ -1035,6 +952,8 @@ def main() -> None:
                 parser.error("report-json must differ from the source, PDF and comparison manifest, and be outside the preview directory")
     try:
         args.func(args)
+    except FormError as error:
+        raise SystemExit(f"htmlpdf: {error}") from error
     except (ValueError, FileExistsError) as error:
         parser.error(str(error))
 

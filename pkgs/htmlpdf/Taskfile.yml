@@ -55,6 +55,7 @@ tasks:
       - "grep -F 'mermaid: 1 rendered' {{.OUT}}/guide.txt"
       - result/bin/{{.BINARY}} convert tests/fixtures/offline-mermaid.html -o {{.OUT}}/offline-mermaid.pdf --preview 1 --dpi 72 | tee {{.OUT}}/offline-mermaid.txt
       - "grep -F 'mermaid: 1 rendered' {{.OUT}}/offline-mermaid.txt"
+      - result/bin/{{.BINARY}} form fields tests/fixtures/sample-form.pdf
       - echo "smoke output in {{.OUT}}"
 
   clean:

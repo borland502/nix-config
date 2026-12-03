@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import hashlib
 import json
-import os
 import shutil
 import tempfile
 import time
@@ -11,24 +10,14 @@ from pathlib import Path
 
 import pymupdf
 
+from htmlpdf.artifacts import parse_pages, save_previews_atomically, write_json
 from htmlpdf.quality import audit_document
 
 
-def write_json(output: Path, value: dict) -> None:
-    output.parent.mkdir(parents=True, exist_ok=True)
-    handle, name = tempfile.mkstemp(prefix=f'.{output.name}-', dir=output.parent)
-    try:
-        with os.fdopen(handle, 'w', encoding='utf-8') as stream:
-            json.dump(value, stream, indent=2, ensure_ascii=False)
-            stream.write('\n')
-        os.replace(name, output)
-    finally:
-        Path(name).unlink(missing_ok=True)
 
 
 def finish_report(pdf_path, args, *, source_issues=None, expected_links=None, timings=None, started=None):
     # The caller holds the PDF's existing output/preview lock across this function.
-    from htmlpdf.cli import parse_pages, save_previews_atomically
 
     timings = dict(timings or {})
     quality_start = time.perf_counter()

@@ -1,7 +1,8 @@
 # htmlpdf
 
 Convert HTML or Markdown to a bookmarked PDF with offline fonts and Mermaid,
-print preparation, quality diagnostics, and visual review artifacts.
+print preparation, quality diagnostics, and visual review artifacts. You can also inspect,
+compare, edit and fill existing PDF forms.
 
 ## Reports
 
@@ -51,6 +52,24 @@ manifest is used when present. Page comparisons use rendered RGB pixels at a
 fixed 72 DPI and report removed pages; metadata-only changes do not count.
 Comparisons require compatible manifest versions and DPI. Preserve a separate
 manifest when comparing against a specific approved revision.
+
+## Forms
+
+Inspect and compare the fields in an existing PDF, edit a line of printed text, or fill fields from a JSON object.
+
+```bash
+htmlpdf form fields form.pdf --json fields.json
+htmlpdf form edit-text form.pdf -o edited.pdf --page 2 \
+  --find "Interim Manager" --replace "Manager" --report-json edit.json
+htmlpdf form compare form.pdf edited.pdf --strict --report-json compare.json
+htmlpdf form fill edited.pdf values.json -o filled.pdf --read-only
+```
+
+`fields` reports names, types, order, flags and positions. Use `compare --strict` to fail on a change to page geometry or the field contract. Text, font and rendering differences appear in the comparison report.
+
+`edit-text` redraws a single-style line at its original position and requires a unique match on the selected page. Supply `--fontfile` to embed a matching font. The default uses a standard PDF font. Use `--dry-run` to inspect the match.
+
+`fill` accepts field names as keys and text or checkbox values. Use `--read-only` to lock filled fields or `--flatten` to turn form widgets into page content. Both editing and filling verify the saved PDF before replacing the destination.
 
 ## Development
 

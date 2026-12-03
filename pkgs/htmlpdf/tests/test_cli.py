@@ -8,7 +8,7 @@ from threading import Event
 
 import pymupdf
 
-from htmlpdf import cli
+from htmlpdf import artifacts, cli
 from htmlpdf.cli import (
     audit,
     is_web_font_family,
@@ -144,7 +144,7 @@ def test_save_previews_atomically_renders_current_pdf_after_waiting_for_output_l
         with original_lock(out_dir):
             yield
 
-    monkeypatch.setattr(cli, "preview_directory_lock", observed_lock)
+    monkeypatch.setattr(artifacts, "preview_directory_lock", observed_lock)
     with ThreadPoolExecutor(max_workers=1) as executor:
         with original_lock(preview):
             future = executor.submit(save_previews_atomically, previous_document, pdf, [1], 72)
