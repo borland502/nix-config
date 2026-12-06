@@ -57,6 +57,40 @@ def test_markdown_document_embeds_offline_font_faces_by_default(tmp_path) -> Non
     assert "url(data:font/woff2;base64," in document
 
 
+def woff2_has_variation_axes(data: bytes) -> bool:
+    """Scan the uncompressed WOFF2 table directory for fvar."""
+    assert data[:4] == b"wOF2"
+    position = 48
+
+    def read_base128() -> None:
+        nonlocal position
+        while data[position] & 0x80:
+            position += 1
+        position += 1
+
+    for _ in range(int.from_bytes(data[12:14], "big")):
+        flags = data[position]
+        position += 1
+        tag = flags & 0x3F
+        if tag == 47:  # fvar in the WOFF2 known-table list
+            return True
+        if tag == 63:
+            position += 4
+        read_base128()
+        # glyf/loca are transformed at version 0, other tables at nonzero versions.
+        if (flags >> 6 == 0) if tag in (10, 11) else (flags >> 6 != 0):
+            read_base128()
+    return False
+
+
+def test_bundled_fonts_are_static() -> None:
+    assets = Path(cli.__file__).parent / "assets"
+    variable = [font.name for font in assets.glob("*.woff2") if woff2_has_variation_axes(font.read_bytes())]
+    assert variable == []
+    assert {face[3] for face in cli.MARKDOWN_FONT_FACES} == {font.name for font in assets.glob("*.woff2")}
+    assert all(face[2].isdigit() for face in cli.MARKDOWN_FONT_FACES)
+
+
 def test_stage_html_uses_a_unique_file_and_cleanup_is_scoped_to_it(tmp_path) -> None:
     source = tmp_path / "guide.md"
     source.write_text("# Guide", encoding="utf-8")
