@@ -63,12 +63,17 @@ DEFAULT_LINK_COLOR = "#1A5FB4"  # 6.3:1 on white: reads as a link, not as body t
 PAPER_INCHES = {"letter": (8.5, 11.0), "a4": (8.27, 11.69), "legal": (8.5, 14.0), "tabloid": (11.0, 17.0)}
 UNIT_PX = {"px": 1.0, "in": 96.0, "mm": 96 / 25.4, "cm": 96 / 2.54, "pt": 96 / 72}
 SANS_STACK = "-apple-system, BlinkMacSystemFont, 'Helvetica Neue', Helvetica, Arial, sans-serif"
+# Static instances only: Chrome embeds variable fonts in PDFs as Type 3 glyphs named
+# after the default master (e.g. "Public Sans Thin"), which some viewers draw faded.
 MARKDOWN_FONT_FACES = (
     ("IBM Plex Mono", "normal", "400", "ibm-plex-mono-regular-latin.woff2"),
     ("IBM Plex Mono", "normal", "500", "ibm-plex-mono-medium-latin.woff2"),
-    ("Public Sans", "normal", "400 700", "public-sans-latin.woff2"),
-    ("Source Serif 4", "normal", "400 600", "source-serif-4-roman-latin.woff2"),
-    ("Source Serif 4", "italic", "400", "source-serif-4-italic-latin.woff2"),
+    ("Public Sans", "normal", "400", "public-sans-regular-latin.woff2"),
+    ("Public Sans", "normal", "600", "public-sans-semibold-latin.woff2"),
+    ("Public Sans", "normal", "700", "public-sans-bold-latin.woff2"),
+    ("Source Serif 4", "normal", "400", "source-serif-4-regular-latin.woff2"),
+    ("Source Serif 4", "normal", "600", "source-serif-4-semibold-latin.woff2"),
+    ("Source Serif 4", "italic", "400", "source-serif-4-regular-italic-latin.woff2"),
 )
 CALLOUT_TITLES = {"note": "Note", "tip": "Tip", "important": "Important", "warning": "Warning", "caution": "Caution"}
 
