@@ -51,7 +51,7 @@ in {
       # `ping HOST` shows the graph. Any flag, pipe or capture gets the real
       # ping: prettyping exits 0 even when the host is unreachable.
       ping() {
-        if [[ -t 1 && $# -eq 1 ]] && command -v prettyping >/dev/null 2>&1; then
+        if [[ -t 1 && $# -eq 1 && $1 != -* ]] && command -v prettyping >/dev/null 2>&1; then
           prettyping --nolegend "$1"
         else
           command ping "$@"
