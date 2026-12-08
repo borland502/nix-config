@@ -11,9 +11,9 @@
   };
 
   inputs = {
-    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.05";
+    nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
     # Tracks fast-moving upstream releases for the overlay below (Electron
-    # apps + Nix-managed browsers, which nixos-26.05 lags on for
+    # apps + Nix-managed browsers, which nixos-26.11 lags on for
     # Chromium/security fixes). The agent CLIs (claude-code, github-copilot-cli)
     # are deliberately NOT here — they install off nixpkgs via
     # ~/.local/bin/update-agent-clis, each using its vendor's native
@@ -29,12 +29,12 @@
     };
     # nix-darwin for macOS system management
     nix-darwin = {
-      url = "github:LnL7/nix-darwin/nix-darwin-26.05";
+      url = "github:LnL7/nix-darwin/nix-darwin-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     # home-manager, used for managing user configuration
     home-manager = {
-      url = "github:nix-community/home-manager/release-26.05";
+      url = "github:nix-community/home-manager/release-26.11";
       # The `follows` keyword in inputs is used for inheritance.
       # Here, `inputs.nixpkgs` of home-manager is kept consistent with
       # the `inputs.nixpkgs` of the current flake,
@@ -47,7 +47,7 @@
       inputs.home-manager.follows = "home-manager";
     };
     stylix = {
-      url = "github:danth/stylix/release-26.05";
+      url = "github:danth/stylix/release-26.11";
       inputs.nixpkgs.follows = "nixpkgs";
     };
     sops-nix = {
@@ -68,7 +68,7 @@
     ...
   }: let
     # Packages tracked on nixos-unstable while the rest of the repo stays on
-    # nixos-26.05. See AGENTS.md / docs notes if expanded.
+    # nixos-26.11. See AGENTS.md / docs notes if expanded.
     #   - Electron apps: they ship frequent Chromium/security fixes and the
     #     stable channel lags badly. Keeping them current also stops their
     #     bundled Chromium from drifting against any other copy that shares an

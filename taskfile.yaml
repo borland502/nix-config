@@ -297,8 +297,7 @@ tasks:
     # TEMP: bypass Homebrew cask operations during nix-darwin activation using
     # Homebrew's supported skip mechanism. Survives activation's
     # `sudo --preserve-env=PATH` via env_keep in hosts/darwin/default.nix.
-    # TODO(nix-darwin-1789): restore the old Discord-only conditional skip after
-    # nix-darwin PR #1789 lands and flake.lock includes it.
+    # Recheck VPN-blocked cask downloads before narrowing the skip list.
     env: &brew-cask-skip-env
       HOMEBREW_BUNDLE_CASK_SKIP:
         sh: |

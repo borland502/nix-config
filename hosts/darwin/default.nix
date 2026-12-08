@@ -4,38 +4,11 @@
   pkgs,
   ...
 }: let
-  # All Homebrew activation steps, clumped and relocated to run AFTER
-  # home-manager activation (see system.activationScripts.postActivation below).
-  # nix-darwin's fixed activation order otherwise splits these across the run —
-  # the tap-trust ran early (in extraActivation) and the bundle late — which is
-  # both confusing and forces the Flameshot quarantine strip to happen before
-  # the app is installed. Keeping them together, after home-manager, means a
-  # VPN-blocked cask download can't abort activation before ~/.claude etc. are
-  # deployed, and each step runs in dependency order.
+  # Run Homebrew after Home Manager so a failed cask download leaves user configuration deployed.
   homebrewActivation = lib.optionalString config.homebrew.enable ''
-    # --- Homebrew activation (clumped, runs after home-manager) -------------
-    # 1. Homebrew 6 requires trusting third-party taps before `brew bundle` can
-    #    load their formulae/casks. nix-darwin PR #1789 adds first-class
-    #    support; until flake.lock includes it, trust the tap in the same
-    #    --user/--set-home environment nix-darwin uses for the bundle.
-    # TODO(nix-darwin-1789): drop the manual trust after flake.lock has the fix.
-    if [ -x "${config.homebrew.prefix}/bin/brew" ]; then
-      echo "Trusting kionsoftware/tap for Homebrew 6 activation..."
-      PATH="${config.homebrew.prefix}/bin:$PATH" sudo --preserve-env=PATH --user=${lib.escapeShellArg config.homebrew.user} --set-home \
-        "${config.homebrew.prefix}/bin/brew" trust --tap kionsoftware/tap || true
-    fi
-
-    # 2. Homebrew Bundle. Mirrors nix-darwin modules/homebrew.nix, reusing its
-    #    own onActivation.brewBundleCmd so the actual command stays in sync.
     echo >&2 "Homebrew bundle..."
     if [ -f "${config.homebrew.prefix}/bin/brew" ]; then
-      PATH="${config.homebrew.prefix}/bin:${lib.makeBinPath [pkgs.mas]}:$PATH" \
-      sudo \
-        --preserve-env=PATH \
-        --user=${lib.escapeShellArg config.homebrew.user} \
-        --set-home \
-        env \
-        ${config.homebrew.onActivation.brewBundleCmd}
+      ${config.homebrew.onActivation.brewBundleCmd {onlyCheck = false;}}
     else
       echo -e "\e[1;31merror: Homebrew is not installed, skipping...\e[0m" >&2
     fi
@@ -308,22 +281,13 @@ in {
       autoUpdate = true;
       upgrade = true;
       cleanup = "zap"; # Uninstall packages not listed in configuration
-      # Homebrew 4.7+ refuses `brew bundle install --cleanup` without an
-      # explicit force flag; nix-darwin doesn't add one, so pass it here.
-      # TEMP: casks are bypassed from taskfile.yaml via
-      # HOMEBREW_BUNDLE_CASK_SKIP while nix-darwin catches up with Homebrew 6
-      # trust behavior affecting third-party taps/casks during activation.
-      # TODO(nix-darwin-1789): remove the taskfile skip list after nix-darwin
-      # PR #1789 lands and this repo updates flake.lock to include it.
-      extraFlags = ["--force-cleanup"];
     };
 
-    # Taps (third-party repositories)
-    # NOTE: Homebrew 6.0 requires explicit tap trust (brew trust kionsoftware/tap)
-    # before brew bundle will load these. nix-darwin fix pending in PR #1789.
-    # Run `brew trust kionsoftware/tap` once as your user after first failure.
     taps = [
-      "kionsoftware/tap"
+      {
+        name = "kionsoftware/tap";
+        trusted = true;
+      }
     ];
 
     # CLI tools and libraries
