@@ -67,8 +67,8 @@
     doggo # Readable DNS queries
     nmap # port/service scanning and NSE scripts; also the `ncat`/`ndiff` tools
     trippy # trip: traceroute and mtr replacement; -u runs it without root
-    prettyping # readable ping; note the shell aliases `ping` to it, so a script
-    # that needs machine-parsable output must call /bin/ping explicitly
+    prettyping # readable ping; zsh.nix wraps `ping HOST` with it, and any flag
+    # runs the real ping, because prettyping exits 0 even on failure
     arp-scan # L2 sweep with an OUI vendor database — finds hosts that drop ICMP,
     # which is most IoT gear and the main blind spot of a ping sweep
     avahi # mDNS/DNS-SD browsing (avahi-browse); how Google/LIFX/Hue/Nest
