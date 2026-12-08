@@ -61,9 +61,9 @@ The examples below assume the current directory is the repository root.
 
 | Platform | Configuration | Build without activation | Activation entry point |
 | --- | --- | --- | --- |
-| NixOS Linux | System with integrated Home Manager | `task build HOST=linux` | `task switch HOST=linux` |
-| NixOS-WSL | WSL system with integrated Home Manager | `task build HOST=wsl` | `task switch HOST=wsl` |
-| Other Linux, including Debian or Ubuntu on WSL | Standalone Home Manager | `task home-build` | `task home-switch` |
+| NixOS Linux (x86-64) | System with integrated Home Manager | `task build HOST=linux` | `task switch HOST=linux` |
+| NixOS-WSL (x86-64) | WSL system with integrated Home Manager | `task build HOST=wsl` | `task switch HOST=wsl` |
+| Standalone x86-64 Linux, including Debian or Ubuntu on WSL | Home Manager user configuration | `task home-build` | `task home-switch` |
 | macOS on Apple silicon | nix-darwin with integrated Home Manager | `task build HOST=darwin` | `task switch HOST=darwin` |
 | Native Windows | Scoop and chezmoi | Not applicable | `task chezmoi-apply` after bootstrap |
 
@@ -74,10 +74,10 @@ that must be adapted for a different machine.
 
 ### Linux and WSL
 
-```bash
-task build              # build for the detected platform
-task switch             # activate the detected platform
-```
+On a NixOS desktop, run `task build HOST=linux`. When ready to activate that
+build, run `task switch HOST=linux`. For NixOS-WSL, use `HOST=wsl` for both
+commands. Selecting the output explicitly also works on a desktop named
+`nixos`, which the automatic detection treats as WSL.
 
 For a NixOS-WSL installation, the Windows bootstrap task installs Windows-side
 tools and fonts. Run it from WSL if you want those tools:
@@ -90,6 +90,10 @@ task wsl-bootstrap-windows
 
 The macOS configuration expects Determinate Nix to manage its Nix daemon.
 nix-darwin manages system configuration and Home Manager manages user settings.
+The tasks below invoke `darwin-rebuild`. On a fresh Mac, follow the
+[nix-darwin installation guide](https://github.com/nix-darwin/nix-darwin#readme)
+to bootstrap nix-darwin first. Use the 26.11 release and retain
+`nix.enable = false` with Determinate Nix.
 Run activation commands in **Apple Terminal.app**:
 
 ```bash
@@ -577,8 +581,10 @@ For a future release transition:
 ### Rollback and recovery
 
 - **NixOS:** Keep an earlier system generation. Select it from the boot menu if
-  a new generation fails to boot. A working system can also use the documented
-  NixOS generation rollback procedure. Home Manager is integrated into the
+  a new generation fails to boot. On a running system,
+  `sudo nixos-rebuild switch --rollback` activates the previous generation.
+  See the [NixOS manual](https://nixos.org/manual/nixos/stable/#sec-rollback).
+  Home Manager is integrated into the
   system configuration, but a system rollback does not restore changed user
   data or external application state.
 - **macOS:** In Terminal.app, run `task darwin-rollback` to prepare the managed
