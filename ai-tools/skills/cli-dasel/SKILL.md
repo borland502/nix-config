@@ -14,6 +14,7 @@ Honor an explicitly requested tool.
 ```text
 What is the data task?
 |-- Complex JSON filters, aggregation, or an existing jq pipeline -> jq
+|-- CSV/TSV group-by, joins, or statistics -> mlr
 |-- YAML-specific manipulation or comment/style handling -> yq
 |-- Select/update fields across formats, or convert formats -> dasel
 |-- Browse JSON/YAML interactively -> jless
