@@ -167,6 +167,8 @@
     dasel
     gron # flatten JSON into greppable assignment lines (and back)
     miller # mlr: CSV/TSV group-by, joins and statistics
+    duckdb # SQL over JSON, CSV and Parquet files
+    mdq # Extract sections from Markdown, like jq for JSON
 
     # Nix tooling
     alejandra
@@ -184,6 +186,7 @@
     shellcheck
     shfmt
     yamllint
+    zizmor # Security checks for GitHub Actions workflows
     taplo
 
     # AI & agent tools

@@ -588,14 +588,21 @@ sd, jq, yq-go (`yq`), zoxide, direnv, dasel, gron, tmux, age, sops, zstd,
 unzip, p7zip (`7z`/`7za`/`7zr`), alejandra, ncdu, statix, deadnix, nixd,
 markdownlint-cli2, ruff, shellcheck, shfmt, yamllint, taplo, unison, chezmoi,
 glow, gum, tealdeer, scrcpy, file, which, tree, rsync, btop, lsof, difftastic
-(`difft`), hyperfine, duf, miller (`mlr`), trippy (`trip`), viddy, ouch, and
-watchexec.
+(`difft`), hyperfine, duf, miller (`mlr`), trippy (`trip`), viddy, ouch,
+watchexec, duckdb, mdq, and zizmor.
 
 Agent notes on the newer tools (measured on macOS, 2026-12-08):
 
 - **`mlr`**: use it for CSV/TSV group-by, joins and statistics instead of a
   one-off Python script, for example
   `mlr --icsv --ojson stats1 -a mean,p95,count -f ms -g svc FILE`.
+- **`mdq`**: read one section of a long Markdown file with
+  `mdq '# "Heading text"' FILE`. It exits 1 when nothing matches.
+- **`duckdb`**: use SQL when a question spans several JSON, CSV or Parquet
+  files: `duckdb -json -c "SELECT ... FROM 'FILE.csv'"`.
+- **`zizmor`**: run `zizmor --offline --no-progress .github/workflows` after
+  editing a workflow. It finds security problems `actionlint` does not; a
+  nonzero exit such as 14 means findings, not a crash.
 - **`hyperfine`**: back a performance claim with
   `hyperfine --style basic --warmup 1 --export-json FILE 'old' 'new'`.
 - **`trip`**: pass `-u` to run without root:
