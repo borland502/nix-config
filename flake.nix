@@ -197,7 +197,38 @@
     packages = forAllSystems (system: import ./pkgs (pkgsFor system));
 
     # Build every registered package, including tools not installed by Home Manager.
-    checks = forAllSystems (system: import ./pkgs (pkgsFor system));
+    checks = forAllSystems (system: let
+      pkgs = pkgsFor system;
+    in
+      import ./pkgs pkgs
+      // {
+        native-python-tools =
+          pkgs.runCommand "native-python-tools-check" {
+            nativeBuildInputs = [pkgs.pipx pkgs.aws-sam-cli pkgs.python3];
+          } ''
+            export HOME="$TMPDIR/home" PIPX_HOME="$TMPDIR/pipx" PIPX_BIN_DIR="$TMPDIR/bin"
+            export PIP_NO_INDEX=1 PIPX_DISABLE_SHARED_LIBS_AUTO_UPGRADE=1 SAM_CLI_TELEMETRY=0
+            mkdir -p "$HOME" "$PIPX_BIN_DIR" project
+            pipx install --python ${pkgs.python3}/bin/python3 ${pkgs.python3Packages.pycodestyle.dist}/*.whl
+            "$PIPX_BIN_DIR/pycodestyle" --version
+            cd project
+            cat > template.yaml <<'YAML'
+            AWSTemplateFormatVersion: "2010-09-09"
+            Transform: AWS::Serverless-2016-10-31
+            Resources:
+              Function:
+                Type: AWS::Serverless::Function
+                Properties:
+                  CodeUri: .
+                  Handler: app.handler
+                  Runtime: python${pkgs.python3.pythonVersion}
+            YAML
+            printf 'def handler(event, context): pass\n' > app.py
+            sam build --template-file template.yaml
+            test -f .aws-sam/build/Function/app.py
+            touch "$out"
+          '';
+      });
 
     apps = forAllSystems (system: {
       home-manager = {

@@ -1,7 +1,7 @@
 #!/usr/bin/env -S zsh -f
 #
 # Install / update the fast-moving agent CLIs off nixpkgs so they track latest.
-# Both use their vendor's native self-updating installer into ~/.local (no npm,
+# Each uses its vendor's native installer into ~/.local (no npm,
 # no external node runtime), and ~/.local/bin is prepended to PATH by the login
 # shells so these win over any nix-provided copy:
 #
@@ -40,11 +40,12 @@ Darwin | Linux) ;;
 	;;
 esac
 
-if ! (($+commands[curl])); then
-	printf 'update-agent-clis: curl not found — skipping\n' >&2
-	exit 0
+if ! command -v curl >/dev/null 2>&1; then
+	printf 'update-agent-clis: curl not found\n' >&2
+	exit 1
 fi
 
+failed=0
 prefix=$HOME/.local
 mkdir -p -- $prefix/bin
 
@@ -64,22 +65,34 @@ printf '==> updating agent CLIs (%s) — contacts GitHub; may pause a few second
 # --- Claude Code -----------------------------------------------------------
 if [[ -x $prefix/bin/claude ]]; then
 	printf '==> updating Claude Code (claude update)\n'
-	$prefix/bin/claude update || printf 'update-agent-clis: claude update failed (continuing)\n' >&2
+	$prefix/bin/claude update || {
+		printf 'update-agent-clis: claude update failed (continuing)\n' >&2
+		failed=1
+	}
 else
 	printf '==> installing Claude Code native build\n'
 	curl -fsSL https://claude.ai/install.sh | bash ||
-		printf 'update-agent-clis: Claude Code install failed (continuing)\n' >&2
+		{
+			printf 'update-agent-clis: Claude Code install failed (continuing)\n' >&2
+			failed=1
+		}
 fi
 
 # --- GitHub Copilot CLI ----------------------------------------------------
 if [[ -x $prefix/bin/copilot ]]; then
 	printf '==> updating GitHub Copilot CLI (copilot update)\n'
-	$prefix/bin/copilot update || printf 'update-agent-clis: copilot update failed (continuing)\n' >&2
+	$prefix/bin/copilot update || {
+		printf 'update-agent-clis: copilot update failed (continuing)\n' >&2
+		failed=1
+	}
 else
 	printf '==> installing GitHub Copilot CLI native build into %s\n' $prefix
 	# Installer defaults PREFIX to $HOME/.local for non-root (binary → ~/.local/bin).
 	curl -fsSL https://gh.io/copilot-install | PREFIX=$prefix bash ||
-		printf 'update-agent-clis: Copilot CLI install failed (continuing)\n' >&2
+		{
+			printf 'update-agent-clis: Copilot CLI install failed (continuing)\n' >&2
+			failed=1
+		}
 fi
 
 # --- OpenAI Codex CLI (macOS only) -----------------------------------------
@@ -105,12 +118,39 @@ if [[ $os == Darwin ]]; then
 	fi
 	/usr/bin/curl -fsSL https://chatgpt.com/codex/install.sh |
 		CODEX_INSTALL_DIR=$prefix/bin CODEX_NON_INTERACTIVE=1 sh ||
-		printf 'update-agent-clis: Codex CLI install failed (continuing)\n' >&2
+		{
+			printf 'update-agent-clis: Codex CLI install failed (continuing)\n' >&2
+			failed=1
+		}
 fi
 
-# --- Report ----------------------------------------------------------------
-printf '==> claude   %s\n' "$($prefix/bin/claude --version 2>/dev/null || print -r -- '(not runnable)')"
-printf '==> copilot  %s\n' "$($prefix/bin/copilot --version 2>/dev/null | head -n 1 || print -r -- '(not runnable)')"
+# Check the installed binaries, including after an updater reported success.
+# A stable version must meet the last reviewed release; newer releases are welcome.
+autoload -Uz is-at-least
+report_version() {
+	local cli=$1 minimum=$2 output version line
+	if ! output=$($prefix/bin/$cli --version 2>/dev/null); then
+		output='(not runnable)'
+	fi
+	printf '==> %-8s %s\n' $cli $output
+	line=${output%%$'\n'*}
+	case $cli in
+	claude) version=${line%% *} ;;
+	copilot)
+		version=${line#GitHub Copilot CLI }
+		version=${version%.}
+		;;
+	codex) version=${line#codex-cli } ;;
+	esac
+	if [[ $version =~ '^[0-9]+\.[0-9]+\.[0-9]+$' ]] && is-at-least $minimum $version; then
+		return 0
+	fi
+	printf 'update-agent-clis: %s requires at least %s (stable); found %s\n' $cli $minimum $output >&2
+	failed=1
+}
+report_version claude 2.1.339
+report_version copilot 1.0.122
 if [[ $os == Darwin ]]; then
-	printf '==> codex    %s\n' "$($prefix/bin/codex --version 2>/dev/null || print -r -- '(not runnable)')"
+	report_version codex 0.174.0
 fi
+exit $failed

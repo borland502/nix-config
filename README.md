@@ -165,8 +165,8 @@ install or remove applications, so review it before switching.
 
 `task update` changes the lock file but does not build or activate. `task upgrade`
 performs the switch preparation, updates the lock file, activates the selected
-configuration, and then runs the agent CLI updater if deployed. The updater can
-continue after an installer error; check the client versions after updating.
+configuration, and then runs the agent CLI updater if deployed. If the updater
+reports a failure after activation, retry it with `task agents:update`.
 Updating lock-file revisions does not itself change the release branches named
 in `flake.nix`.
 
@@ -301,14 +301,29 @@ On macOS, Codex receives individual skill links rather than a linked parent
 directory so its discovery boundary remains explicit. Keep project-specific
 skills in the project's discovery directory instead of the global set.
 
-Chezmoi's onchange installer installs agent CLIs that release faster than
-nixpkgs can package them. Run `task agents:update` to refresh them. The flake
-doesn't pin these CLIs. The updater installs or updates Claude Code and GitHub
-Copilot CLI on Linux and macOS, and Codex CLI on macOS. Its Linux path does not
-update Codex. Check each applicable version after an update because individual
-installer failures can be reported without stopping the helper.
+Run `task agents:update` from the checkout to refresh the vendor-managed clients
+without running a system switch. It updates
+Claude Code and GitHub Copilot CLI on Linux and macOS, and Codex CLI on macOS.
+The updater tries each applicable client and prints its installed version.
+It exits with an error if an update fails or a client falls below the
+reviewed stable version. Newer stable releases are accepted.
+
+| Client | Minimum reviewed version | What it enables here |
+| --- | --- | --- |
+| Claude Code | 2.1.339 | Local code reviews can use the repository's review guide. |
+| GitHub Copilot CLI | 1.0.122 | Fixes a case where discovered MCP tools disappeared in long GPT sessions. |
+| Codex CLI | 0.174.0 | Interactive permission and usage reporting, plus permission fixes for resumed sessions. |
+
+Chezmoi also runs the updater when its managed script changes. It reports
+errors and continues activation. Use `task agents:update` to retry separately.
 
 ### Model tiers and permissions
+
+Claude Code's local `/code-review` uses the [review guide](REVIEW.md) from
+the repository's default branch. In an interactive Codex session, open
+`/status` to check the active chat's permissions, usage, and rate limits.
+Use the [codex-usage skill](ai-tools/skills/codex-usage/SKILL.md) when a
+script needs structured usage data.
 
 The configured session default is the high tier. Claude uses the `opus` alias
 without versioned alias overrides. Copilot's default and a fresh Codex config

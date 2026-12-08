@@ -61,4 +61,7 @@ print -rl -- '#!/bin/sh' 'echo update-agent-clis ran' >$tmp/agents-home/.local/b
 chmod +x $tmp/agents-home/.local/bin/update-agent-clis
 out=$(HOME=$tmp/agents-home PATH=$test_path $tmp/install-agent-clis)
 assert_eq "$out" 'update-agent-clis ran'
+print -rl -- '#!/bin/sh' 'exit 1' >$tmp/agents-home/.local/bin/update-agent-clis
+out=$(HOME=$tmp/agents-home PATH=$test_path $tmp/install-agent-clis 2>&1)
+assert_contains "$out" 'update failed; continuing activation'
 print -r -- 'chezmoi-run-scripts: ok'

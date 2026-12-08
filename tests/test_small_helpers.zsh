@@ -1,7 +1,7 @@
 #!/usr/bin/env -S zsh -f
 # Small ~/.local/bin helpers, each run through its shebang under the system
 # shells with stubbed tools: nothing touches the network, sudo or the login shell.
-# Not covered: update-agent-clis's Darwin-only Codex branch (absolute /usr/bin/curl).
+# Darwin installer requests are redirected to a stub in a disposable helper copy.
 emulate -R zsh
 setopt err_exit no_unset pipe_fail
 
@@ -166,23 +166,54 @@ stub $p uname 'echo Linux'
 stub $p curl 'case "$*" in *claude*) echo "echo claude-installer-ran" ;; *copilot*) echo "echo copilot-installer-ran" ;; esac'
 mkdir -p $tmp/agents-home/.local/bin
 for cli in claude copilot; do
-	stub $tmp/agents-home/.local/bin $cli "[ \"\$1\" = update ] && printf '$cli update\n' >>\"\$TRACE_FILE\"; [ \"\$1\" = --version ] && echo '$cli 9.9'; exit 0"
+	stub $tmp/agents-home/.local/bin $cli "[ \"\$1\" = update ] && printf '$cli update\n' >>\"\$TRACE_FILE\"; [ \"\$1\" = --version ] && echo '$cli 9.9.0'; exit 0"
 done
 : >$tmp/trace
+stub $tmp/agents-home/.local/bin claude '[ "$1" = update ] && printf "claude update\\n" >>"$TRACE_FILE"; [ "$1" = --version ] && echo "9.9.0 (Claude Code)"; exit 0'
+stub $tmp/agents-home/.local/bin copilot '[ "$1" = update ] && printf "copilot update\\n" >>"$TRACE_FILE"; [ "$1" = --version ] && echo "GitHub Copilot CLI 9.9.0."; exit 0'
 HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
 assert_eq $rc 0
 assert_file_contains $tmp/trace 'claude update'
 assert_file_contains $tmp/trace 'copilot update'
-assert_contains "$out" '==> claude   claude 9.9'
+assert_contains "$out" '==> claude   9.9.0 (Claude Code)'
 assert_not_contains "$out" 'codex'
-HOME=$tmp/agents-empty run $p $tmp/bin/update-agent-clis
+stub $tmp/agents-home/.local/bin claude '[ "$1" = --version ] && echo "2.1.338 (Claude Code)"; exit 0'
+HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
+assert_eq $rc 1
+assert_contains "$out" 'requires at least 2.1.339'
+stub $tmp/agents-home/.local/bin claude '[ "$1" = --version ] && echo "2.1.339 (Claude Code)"; [ "$1" = update ] && exit 1; exit 0'
+HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
+assert_eq $rc 1
+stub $tmp/agents-home/.local/bin claude '[ "$1" = --version ] && echo "2.1.339 (Claude Code)"; exit 0'
+stub $tmp/agents-home/.local/bin copilot '[ "$1" = --version ] && echo "GitHub Copilot CLI 1.0.121."; exit 0'
+HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
+assert_eq $rc 1
+assert_contains "$out" 'requires at least 1.0.122'
+stub $tmp/agents-home/.local/bin copilot '[ "$1" = --version ] && echo "GitHub Copilot CLI 1.0.122-beta.1"; exit 0'
+HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
+assert_eq $rc 1
+stub $tmp/agents-home/.local/bin copilot "[ \"\$1\" = --version ] && printf '%s\\n' 'GitHub Copilot CLI 1.0.122.' \"Run '\''copilot update'\'' to check for updates.\"; exit 0"
+stub $tmp/agents-home/.local/bin codex '[ "$1" = --version ] && echo "codex-cli 0.173.0"; exit 0'
+ln -sf /bin/sh $p/sh
+stub $p uname 'echo Darwin'
+# The production helper uses the system curl for TLS; substitute only in this copy.
+command sed "s@/usr/bin/curl@curl@" $tmp/bin/update-agent-clis >$tmp/bin/update-agent-clis-darwin
+chmod +x $tmp/bin/update-agent-clis-darwin
+HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis-darwin
+assert_eq $rc 1
+assert_contains "$out" 'requires at least 0.174.0'
+stub $tmp/agents-home/.local/bin codex '[ "$1" = --version ] && echo "codex-cli 0.174.0"; exit 0'
+HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis-darwin
 assert_eq $rc 0
+stub $p uname 'echo Linux'
+HOME=$tmp/agents-empty run $p $tmp/bin/update-agent-clis
+assert_eq $rc 1
 assert_contains "$out" 'claude-installer-ran'
 assert_contains "$out" 'copilot-installer-ran'
 assert_contains "$out" '(not runnable)'
 p_nocurl=$(stubdir nocurl)
 ln -sf $p/uname $p_nocurl/
 HOME=$tmp/agents-home run $p_nocurl $tmp/bin/update-agent-clis
-assert_eq $rc 0
+assert_eq $rc 1
 assert_contains "$out" 'curl not found'
 print -r -- 'small-helpers: ok'
