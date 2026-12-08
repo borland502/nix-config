@@ -58,6 +58,7 @@
     gh-dash # TUI dashboard for GitHub PRs/issues
     lazygit # TUI for fast hunk-level staging, diff/log/branch navigation
     delta # syntax-highlighting pager for git diffs (wired as core.pager below)
+    difftastic # difft: syntax-aware diffs; delta stays the git pager
 
     # Network
     curl
@@ -65,8 +66,9 @@
     wget
     doggo # Readable DNS queries
     nmap # port/service scanning and NSE scripts; also the `ncat`/`ndiff` tools
-    prettyping # readable ping; note the shell aliases `ping` to it, so a script
-    # that needs machine-parsable output must call /bin/ping explicitly
+    trippy # trip: traceroute and mtr replacement; -u runs it without root
+    prettyping # readable ping; zsh.nix wraps `ping HOST` with it, and any flag
+    # runs the real ping, because prettyping exits 0 even on failure
     arp-scan # L2 sweep with an OUI vendor database — finds hosts that drop ICMP,
     # which is most IoT gear and the main blind spot of a ping sweep
     avahi # mDNS/DNS-SD browsing (avahi-browse); how Google/LIFX/Hue/Nest
@@ -152,6 +154,9 @@
     ripgrep-all # rga: search document and archive contents
     ast-grep # Structural code search and rewriting
     sd
+    hyperfine # Repeated command benchmarks with statistics
+    viddy # watch replacement with history and diffs; macOS ships no watch
+    watchexec # Rerun a command when files change
     zoxide
     direnvPatched
 
@@ -161,6 +166,9 @@
     yq-go
     dasel
     gron # flatten JSON into greppable assignment lines (and back)
+    miller # mlr: CSV/TSV group-by, joins and statistics
+    duckdb # SQL over JSON, CSV and Parquet files
+    mdq # Extract sections from Markdown, like jq for JSON
 
     # Nix tooling
     alejandra
@@ -178,6 +186,7 @@
     shellcheck
     shfmt
     yamllint
+    zizmor # Security checks for GitHub Actions workflows
     taplo
 
     # AI & agent tools
@@ -233,11 +242,13 @@
     rsync
     ncdu
     dust # One-shot directory size summaries
+    duf # Free space per filesystem
 
     # Compression
     unzip
     p7zip
     zstd
+    ouch # One command for every archive format
 
     # System monitoring
     btop

@@ -48,6 +48,16 @@ in {
         source <(fzf --zsh)
       fi
 
+      # `ping HOST` shows the graph. Any flag, pipe or capture gets the real
+      # ping: prettyping exits 0 even when the host is unreachable.
+      ping() {
+        if [[ -t 1 && $# -eq 1 && $1 != -* ]] && command -v prettyping >/dev/null 2>&1; then
+          prettyping --nolegend "$1"
+        else
+          command ping "$@"
+        fi
+      }
+
       # Initialize Starship through PATH so shell startup does not depend on a
       # hardcoded store or Homebrew path.
       if [[ "$TERM" != "dumb" ]] && command -v starship >/dev/null 2>&1; then
