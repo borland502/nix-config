@@ -58,6 +58,7 @@
     gh-dash # TUI dashboard for GitHub PRs/issues
     lazygit # TUI for fast hunk-level staging, diff/log/branch navigation
     delta # syntax-highlighting pager for git diffs (wired as core.pager below)
+    difftastic # difft: syntax-aware diffs; delta stays the git pager
 
     # Network
     curl
@@ -65,6 +66,7 @@
     wget
     doggo # Readable DNS queries
     nmap # port/service scanning and NSE scripts; also the `ncat`/`ndiff` tools
+    trippy # trip: traceroute and mtr replacement; -u runs it without root
     prettyping # readable ping; note the shell aliases `ping` to it, so a script
     # that needs machine-parsable output must call /bin/ping explicitly
     arp-scan # L2 sweep with an OUI vendor database — finds hosts that drop ICMP,
@@ -152,6 +154,9 @@
     ripgrep-all # rga: search document and archive contents
     ast-grep # Structural code search and rewriting
     sd
+    hyperfine # Repeated command benchmarks with statistics
+    viddy # watch replacement with history and diffs; macOS ships no watch
+    watchexec # Rerun a command when files change
     zoxide
     direnvPatched
 
@@ -161,6 +166,7 @@
     yq-go
     dasel
     gron # flatten JSON into greppable assignment lines (and back)
+    miller # mlr: CSV/TSV group-by, joins and statistics
 
     # Nix tooling
     alejandra
@@ -233,11 +239,13 @@
     rsync
     ncdu
     dust # One-shot directory size summaries
+    duf # Free space per filesystem
 
     # Compression
     unzip
     p7zip
     zstd
+    ouch # One command for every archive format
 
     # System monitoring
     btop
