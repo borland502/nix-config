@@ -420,13 +420,7 @@ tasks:
   agents:update:
     desc: Update the off-nixpkgs agent CLIs (Claude Code, Copilot CLI, Codex on macOS) to latest via their native installers
     platforms: [linux, darwin]
-    cmd: |
-      _helper="$HOME/.local/bin/update-agent-clis"
-      if [ ! -x "$_helper" ]; then
-        printf 'update-agent-clis not deployed yet — run `task home-switch` first.\n' >&2
-        exit 1
-      fi
-      "$_helper"
+    cmd: zsh -f chezmoi/dot_local/bin/executable_update-agent-clis
 
   dev:go-gui:
     desc: Enter the Go GUI development shell

@@ -23,4 +23,4 @@ if [[ ! -x $helper ]]; then
   exit 0
 fi
 
-exec $helper
+$helper || printf 'install-agent-clis: update failed; continuing activation\n' >&2

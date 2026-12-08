@@ -30,14 +30,6 @@
   lsColors = pkgs.runCommand "ls-colors" {} ''
     ${pkgs.vivid}/bin/vivid generate ${vividTheme} > $out
   '';
-  awsSamCliPatched = pkgs.aws-sam-cli.overridePythonAttrs (old: {
-    # nixpkgs currently wires newer click and aws-lambda-builders versions than
-    # the wheel metadata expects. Keep the package Nix-managed and skip the
-    # strict runtime metadata check until upstream packaging catches up.
-    doCheck = false;
-    dontCheckRuntimeDeps = true;
-    pythonRelaxDeps = (old.pythonRelaxDeps or []) ++ ["click"];
-  });
   direnvPatched =
     if pkgs.stdenv.isDarwin
     then
@@ -46,11 +38,6 @@
         doCheck = false;
       })
     else pkgs.direnv;
-  # pipx 1.8.0 has test failures in nixos-26.05 due to PEP 508 spacing
-  # differences in the packaging library — skip tests, the package itself works.
-  pipxPatched = pkgs.pipx.overridePythonAttrs (_old: {
-    doCheck = false;
-  });
   commonPackages = with pkgs; [
     # Version control
     git
@@ -119,7 +106,7 @@
     # that preferSystemPython can leave it out. pipx and uv are unaffected:
     # each carries its own python in its own closure and neither installs a
     # `python3` of its own into the profile.
-    pipxPatched
+    pipx
     uv
 
     # JavaScript
@@ -128,7 +115,7 @@
     # Cloud & AWS
     awscli2
     awslogs
-    awsSamCliPatched
+    aws-sam-cli
     # checkov removed 2026-08-13: it was the sole path to arrow-cpp
     # (checkov -> igraph -> plotly -> pyarrow -> arrow-cpp), whose install-check
     # suite fails on aarch64-darwin. nixpkgs excludes the known-broken
