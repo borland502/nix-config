@@ -89,6 +89,11 @@ read that file on demand instead of asking the user.
   common avoidable inefficiency here:
   - `rg` instead of `grep`, including from a pipe; `grep` only for `git grep`.
   - `fd` instead of `find`; fall back only for predicates `fd` lacks.
+  - To find every caller of a function, or what a signature change breaks, run
+    Serena's `find_referencing_symbols` **and** `rg -w NAME`, and act on both
+    lists. Serena misses unresolved imports and extensionless scripts, and reads
+    the checkout the session started in, not a worktree. Use it for this only;
+    its manual's ban on Read/Edit does not apply here.
   - `bat` to view a file; `/bin/cat` for raw bytes or piping into a tool. The
     shell aliases `cat` to `bat` and `ls` to `eza` — use `/bin/cat` / `/bin/ls`
     when exact unwrapped behavior matters.
