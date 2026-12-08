@@ -165,9 +165,6 @@ p=$(stubdir agents)
 stub $p uname 'echo Linux'
 stub $p curl 'case "$*" in *claude*) echo "echo claude-installer-ran" ;; *copilot*) echo "echo copilot-installer-ran" ;; esac'
 mkdir -p $tmp/agents-home/.local/bin
-for cli in claude copilot; do
-	stub $tmp/agents-home/.local/bin $cli "[ \"\$1\" = update ] && printf '$cli update\n' >>\"\$TRACE_FILE\"; [ \"\$1\" = --version ] && echo '$cli 9.9.0'; exit 0"
-done
 : >$tmp/trace
 stub $tmp/agents-home/.local/bin claude '[ "$1" = update ] && printf "claude update\\n" >>"$TRACE_FILE"; [ "$1" = --version ] && echo "9.9.0 (Claude Code)"; exit 0'
 stub $tmp/agents-home/.local/bin copilot '[ "$1" = update ] && printf "copilot update\\n" >>"$TRACE_FILE"; [ "$1" = --version ] && echo "GitHub Copilot CLI 9.9.0."; exit 0'
