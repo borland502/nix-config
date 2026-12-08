@@ -5,6 +5,17 @@ Subsystem for Linux (WSL), and native Windows. Nix and Home Manager manage
 packages and services. Chezmoi deploys dotfiles, encrypted project overlays,
 and agent tooling.
 
+This is a personal configuration with host-specific choices. Use it as a
+reference, and adapt the host definitions, user configuration, and secrets
+before applying it to another machine.
+
+Start with [Quick start](#quick-start) and [Everyday commands](#everyday-commands).
+For changes, see [Repository layout](#repository-layout),
+[Chezmoi workflow](#chezmoi-workflow), [Secrets](#secrets), and
+[Formatting and validation](#formatting-and-validation). The
+[AI tooling](#ai-tooling) and [Editor and report tools](#editor-and-report-tools)
+sections describe the managed development tools.
+
 ## Highlights
 
 - Flake-based NixOS, nix-darwin, and standalone Home Manager configurations
@@ -18,15 +29,15 @@ and agent tooling.
 
 ## Quick start
 
-Clone the repository and enter its dev shell:
+On Linux or macOS, install Nix with flakes enabled, Git, and direnv, then clone
+the repository:
 
 ```bash
 git clone https://github.com/borland502/nix-config.git ~/.config/nix
 cd ~/.config/nix
-direnv allow
 ```
 
-If baseline tools or go-task are missing, install them before entering the dev shell:
+If baseline tools or go-task are missing, install them from the repository:
 
 ```bash
 bash ./install.sh --tools-only
@@ -35,31 +46,58 @@ bash ./install.sh --tools-only
 This installs missing git and curl through apt when available. It also installs
 go-task to `~/.local/bin` if needed, without running the full bootstrap.
 
-The `.envrc` loads the flake environment. Non-interactive tools must run
-commands through `direnv exec ~/.config/nix <command>`. Changing the working
-directory alone doesn't load the environment.
+Allow the repository environment after reviewing `.envrc`:
+
+```bash
+direnv allow
+```
+
+The `.envrc` loads the flake development environment when Nix is available.
+For non-interactive commands, use `direnv exec <repository-root> <command>`
+after allowing the environment; changing directory alone doesn't load it.
+The examples below assume the current directory is the repository root.
+
+### Choose a platform
+
+| Platform | Configuration | Build without activation | Activation entry point |
+| --- | --- | --- | --- |
+| NixOS Linux (x86-64) | System with integrated Home Manager | `task build HOST=linux` | `task switch HOST=linux` |
+| NixOS-WSL (x86-64) | WSL system with integrated Home Manager | `task build HOST=wsl` | `task switch HOST=wsl` |
+| Standalone x86-64 Linux, including Debian or Ubuntu on WSL | Home Manager user configuration | `task home-build` | `task home-switch` |
+| macOS on Apple silicon | nix-darwin with integrated Home Manager | `task build HOST=darwin` | `task switch HOST=darwin` |
+| Native Windows | Scoop and chezmoi | Not applicable | `task chezmoi-apply` after bootstrap |
+
+Host detection chooses the configuration for the current machine. `HOST` selects
+an existing output, but it does not change the operating system or architecture
+on which a task runs. The configurations contain personal user and host settings
+that must be adapted for a different machine.
 
 ### Linux and WSL
 
-```bash
-nix develop
-task home-switch        # Home Manager only
-task switch             # host-aware system activation
-```
+On a NixOS desktop, run `task build HOST=linux`. When ready to activate that
+build, run `task switch HOST=linux`. For NixOS-WSL, use `HOST=wsl` for both
+commands. Selecting the output explicitly also works on a desktop named
+`nixos`, which the automatic detection treats as WSL.
 
-For a new WSL installation, use the repository bootstrap task first:
+For a NixOS-WSL installation, the Windows bootstrap task installs Windows-side
+tools and fonts. Run it from WSL if you want those tools:
 
 ```bash
 task wsl-bootstrap-windows
-task wsl
 ```
 
 ### macOS
 
-Install Nix, then run activation commands in **Apple Terminal.app**:
+The macOS configuration expects Determinate Nix to manage its Nix daemon.
+nix-darwin manages system configuration and Home Manager manages user settings.
+The tasks below invoke `darwin-rebuild`. On a fresh Mac, follow the
+[nix-darwin installation guide](https://github.com/nix-darwin/nix-darwin#readme)
+to bootstrap nix-darwin first. Use the 26.11 release and retain
+`nix.enable = false` with Determinate Nix.
+Run activation commands in **Apple Terminal.app**:
 
 ```bash
-nix develop
+task build              # build without activation
 task switch             # auto-detects darwin
 ```
 
@@ -72,6 +110,12 @@ agent terminal or allocated pseudoterminal (PTY) doesn't provide the same
 application context.
 
 ### Native Windows
+
+Use PowerShell with Git, go-task, and a checkout of this repository available.
+The Windows bootstrap installs Scoop if necessary, then installs configured tools
+and fonts. It uses network access and can change the current user's PowerShell
+execution policy. Chezmoi must be available on `PATH` before its tasks run.
+Nix and direnv are not required for this path.
 
 ```powershell
 task windows-bootstrap
@@ -90,30 +134,45 @@ host that consumes encrypted secrets. Never commit the identity. See
 ```bash
 task build              # build without activation
 task switch             # build and activate the detected host
-task home-switch        # activate Home Manager only
+task home-switch        # activate the host's home configuration (see below)
 task check              # flake evaluation and checks
 
 task fmt                # Nix formatting
 task fmt:all            # all configured formatters
 task lint               # all linters and policy checks
 
-task update             # update flake inputs
-task upgrade            # update, activate, and refresh agent CLIs
+task update             # update flake inputs and lock file, without activation
+task upgrade            # update inputs, activate, and refresh agent CLIs if installed
 task agents:update      # refresh only off-nixpkgs agent CLIs
 task gc                 # remove old generations
 task optimize           # deduplicate the Nix store
 ```
 
-Override platform detection with `HOST=<target>`, for example
-`task switch HOST=linux`. Short aliases include `task linux`, `task darwin`,
-and `task wsl`.
+Use `HOST=<target>` to select an existing host output on the detected platform.
+For example, `task switch HOST=linux` selects the Linux system on a NixOS
+machine. Short aliases include `task linux`, `task darwin`, and `task wsl`.
 
 `task switch` takes a safety snapshot when supported and records this repository
 as the chezmoi source. It then formats files, generates agent instructions, and
 applies chezmoi before building and activating the detected host.
 
 `task home-switch` also applies chezmoi before activation. It skips formatting
-and instruction generation.
+and instruction generation. On standalone Linux it switches Home Manager; on
+NixOS and macOS it uses the host system activation, which includes Home Manager.
+On macOS, `task switch` also updates Homebrew metadata before activation; the
+declarative Homebrew bundle runs after Home Manager. The configured bundle can
+install or remove applications, so review it before switching.
+
+`task update` changes the lock file but does not build or activate. `task upgrade`
+performs the switch preparation, updates the lock file, activates the selected
+configuration, and then runs the agent CLI updater if deployed. The updater can
+continue after an installer error; check the client versions after updating.
+Updating lock-file revisions does not itself change the release branches named
+in `flake.nix`.
+
+`task test` runs a NixOS test activation, which changes the running system
+without setting the next boot generation. It is only for Linux outside a
+devcontainer. It is not a read-only test or a substitute for a build.
 
 ## Repository layout
 
@@ -157,7 +216,7 @@ decrypts them during activation. Dotfiles that contain secrets use chezmoi age
 encryption.
 
 ```bash
-sops secrets/example.yaml
+sops secrets/your-file.yaml  # replace with the encrypted file to edit
 task check:secret-hygiene
 task lint:secrets
 ```
@@ -244,7 +303,10 @@ skills in the project's discovery directory instead of the global set.
 
 Chezmoi's onchange installer installs agent CLIs that release faster than
 nixpkgs can package them. Run `task agents:update` to refresh them. The flake
-doesn't pin these CLIs.
+doesn't pin these CLIs. The updater installs or updates Claude Code and GitHub
+Copilot CLI on Linux and macOS, and Codex CLI on macOS. Its Linux path does not
+update Codex. Check each applicable version after an update because individual
+installer failures can be reported without stopping the helper.
 
 ### Model tiers and permissions
 
@@ -371,7 +433,7 @@ PDFs, and standalone document sources. It preserves technical meaning, commands,
 requirements, and uncertainty. Its trigger excludes ordinary chat, commit
 messages, and code comments.
 
-Home Manager installs Vale 3.29.0 and `editorial-lint`. The helper checks explicit
+Home Manager installs Vale and `editorial-lint`. The helper checks explicit
 Markdown, HTML, XHTML, or plain-text files using one selected style profile:
 
 | Profile | Suggested use |
@@ -393,9 +455,9 @@ same document. Put `--profile` before filenames. The helper returns Vale JSON
 and leaves sources unchanged. Use the project's checker or Vale directly when
 a project has its own style guide.
 
-The Nix packages pin Vale 3.29.0, Microsoft v0.15.2, Google v0.7.2, RedHat v688,
-and proselint v0.4.0 with verified checksums. Checking sources needs no runtime
-downloads. The helper's packaged configurations leave project settings unchanged.
+The Nix packages pin the checker and style profiles. Checking sources needs no
+runtime downloads. The helper's packaged configurations leave project settings
+unchanged.
 
 Each profile runs one primary guide plus two proselint checks for ambiguous
 noon/midnight times and redundant time wording. Other proselint rules stay off.
@@ -473,16 +535,78 @@ setopt err_exit no_unset pipe_fail
 
 ## Maintenance
 
-```bash
-task update && task switch
-task upgrade
-task gc
-task optimize
-```
-
 Before changing a host or module, prefer the smallest build that exercises it.
 Use `task build` to build without activating, and activate only after the build
 passes. Repository-owned packages expose their own namespaced `task` checks.
+Use `task update` to review lock-file changes separately, or `task upgrade` for
+the combined update and activation workflow described above. `task gc` removes
+old generations, and `task optimize` deduplicates the Nix store.
+
+### Updating a release
+
+The primary release inputs currently follow the 26.11 branches for nixpkgs,
+nix-darwin, Home Manager, and Stylix. The lock file pins their exact revisions.
+Some selected desktop packages use the separate nixpkgs unstable input, and
+other inputs follow their own branches. See [flake.nix](flake.nix) for the
+authoritative input choices. The branch labels describe the configured sources,
+not proof that a particular host has been activated or tested.
+
+For a future release transition:
+
+1. Read the release notes for the target NixOS, nix-darwin, Home Manager, and
+   Stylix versions. Review breaking changes and required migrations for each
+   platform. Keep existing system and home `stateVersion` values unless the
+   relevant migration instructions call for changing them.
+2. Change the four aligned input branches in `flake.nix`. Update just those
+   lock-file inputs first, then inspect `flake.lock` and the diff:
+
+   ```bash
+   nix flake update nixpkgs nix-darwin home-manager stylix
+   git diff -- flake.nix flake.lock
+   ```
+
+   `task update` updates all inputs. Use it when a broader update is intended.
+3. Run `task check:homes`, `task check`, and `task lint:nix`. The homes check
+   evaluates every standalone home and, on macOS, the Darwin system. Evaluation
+   alone does not prove that a configuration builds or activates.
+4. Build each affected configuration on a suitable platform. Use the build
+   commands in the platform table, including `HOST=wsl` on a NixOS-WSL host.
+   A build on one architecture does not validate another. Record any skipped
+   platforms and resolve evaluation or build failures before activation.
+5. Review the resulting changes and the recovery steps below. A host is ready
+   for activation when its relevant checks and build have passed, its backup or
+   rollback path is available, and its release-specific migrations are understood.
+   Activate with its platform's entry point. On macOS, use Terminal.app.
+
+### Rollback and recovery
+
+- **NixOS:** Keep an earlier system generation. Select it from the boot menu if
+  a new generation fails to boot. On a running system,
+  `sudo nixos-rebuild switch --rollback` activates the previous generation.
+  See the [NixOS manual](https://nixos.org/manual/nixos/stable/#sec-rollback).
+  Home Manager is integrated into the
+  system configuration, but a system rollback does not restore changed user
+  data or external application state.
+- **macOS:** In Terminal.app, run `task darwin-rollback` to prepare the managed
+  Codex skill layout and switch to the previous nix-darwin generation. Check
+  application and Homebrew state separately after rollback. The Nix daemon is
+  managed independently by Determinate Nix.
+- **Standalone Home Manager:** List previous generations with
+  `nix run .#home-manager -- generations`, then activate the desired retained
+  generation using its reported activation script. Check chezmoi-managed files
+  separately because applying dotfiles is a separate operation.
+- **NixOS-WSL:** Before a major upgrade, shut down WSL from Windows and export
+  the distribution with `wsl --export`, using its registered distribution name
+  and a backup file outside the distribution. Verify the export before changing
+  the system. If recovery is needed, use Windows' WSL import process to restore
+  the backup under a separate distribution name and location, then verify its
+  contents before replacing anything. A WSL shutdown and restart may also be
+  needed after activation.
+
+`task gc` runs garbage collection with deletion of old user and, outside a
+devcontainer, root profile generations. Unreferenced store paths can then be
+removed. This can remove generations needed for rollback, so confirm recovery
+and backups before running it. It is not a backup of user files.
 
 ## License and credits
 
