@@ -1,7 +1,8 @@
 # Builder Check Prompt
 
-Dispatch a fresh general-purpose subagent with this prompt once the
-written design exists. Fill in the domain and the document path.
+Use this prompt for a general-purpose builder check when the project permits
+delegation and supplies no applicable design reviewer. Supply the domain and
+document path.
 
 ```
 You are a talented [DOMAIN, e.g. "software engineer", "event planner",

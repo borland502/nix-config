@@ -66,7 +66,8 @@ final whole-branch review. When you fill a reviewer template:
   subagent with the complete findings list — not one fixer per finding.
   Per-finding fixers each rebuild context and re-run suites; a real
   session's final-review fix wave cost more than all its tasks combined.
-  Then re-review on the **mid** tier regardless of which tier surfaced the
+  Use the project reviewer for the next round if one applies. Re-review on
+  the global **mid** tier regardless of which tier surfaced the
   findings — a high-tier pass verifying its own fixes is the loop this
   workflow spends the most credits on, and the clean mid re-review is what
   re-earns the high-tier gate (see Model Selection).

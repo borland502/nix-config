@@ -1,6 +1,11 @@
 # Model Selection
 
-Pick a capability **tier** for each role — `high`, `mid`, or `low` — then
+Apply the same global model tiers, reasoning effort and Fast mode to project
+and fallback roles. Keep the project's responsibilities and tool restrictions.
+Follow the Project roles section in `~/.config/instructions/agent-reference.md`
+if the client's profile would override a global choice.
+
+Pick a capability **tier** for the task — `high`, `mid`, or `low` — then
 resolve the tier to your harness's model via
 `~/.config/instructions/agent-reference.md` § Model Tiers (Claude Code:
 tier aliases; Copilot CLI: the current sol/terra/luna slugs). Never write a
@@ -31,7 +36,7 @@ plus another full read of the diff. Never iterate on the high tier.
   returns Critical findings, stop and bring it to the human — a third pass
   burns exactly the credits this ladder exists to save.
 
-**Always specify the model explicitly when dispatching a subagent.** An
+**Select the global model for each dispatch and verify the role can use it.** An
 omitted model inherits your session's model — the high default, or whatever
 you switched to — which is the wrong tier as often as not: over-powered for
 mechanical work, under-powered for a substantive review. Either way it
@@ -65,7 +70,7 @@ Implementer subagents report one of four statuses. Handle each appropriately:
 **BLOCKED:** The implementer cannot complete the task. Assess the blocker:
 
 1. If it's a context problem, provide more context and re-dispatch with the same model
-2. If the task requires more reasoning, re-dispatch with a more capable model
+2. If the task requires more reasoning, follow the project's handoff rules. The controller applies the global escalation policy when selecting a more capable model.
 3. If the task is too large, break it into smaller pieces
 4. If the plan itself is wrong, escalate to the human
 

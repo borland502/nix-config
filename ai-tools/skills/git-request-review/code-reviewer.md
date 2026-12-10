@@ -1,6 +1,6 @@
 # Code Reviewer Prompt Template
 
-Use this template when dispatching a code reviewer subagent.
+Use this general-purpose fallback when the project supplies no applicable reviewer.
 
 **Purpose:** Review completed work against requirements and code quality standards before it cascades into more work.
 

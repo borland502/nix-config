@@ -1,6 +1,8 @@
 # Plan Document Reviewer Prompt Template
 
-Use this template when dispatching a plan document reviewer subagent.
+Use the applicable project plan reviewer with its own scope and output. Apply
+the global tier ladder below and the user's global effort and speed to every
+reviewer. Use the general-purpose prompt when no project role applies.
 
 **Purpose:** Verify the plan is complete, matches the spec, and has proper task decomposition.
 

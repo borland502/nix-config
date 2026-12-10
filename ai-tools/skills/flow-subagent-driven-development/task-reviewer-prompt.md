@@ -1,6 +1,6 @@
 # Task Reviewer Prompt Template
 
-Use this template when dispatching a task reviewer subagent. The reviewer
+Use this general-purpose fallback when the project supplies no applicable reviewer. The reviewer
 reads the task's diff once and returns two verdicts: spec compliance and
 code quality.
 

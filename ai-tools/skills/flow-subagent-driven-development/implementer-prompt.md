@@ -1,6 +1,6 @@
 # Implementer Subagent Prompt Template
 
-Use this template when dispatching an implementer subagent.
+Use this general-purpose fallback when the project supplies no applicable implementer.
 
 ```
 Subagent (general-purpose):
