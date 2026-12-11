@@ -22,6 +22,13 @@ fail with exit 2. Without a profile, Microsoft remains the default guide.
 The checker passes through Vale's exit status; warnings and suggestions can
 appear even when it returns zero.
 
+The helper accepts individual Markdown, HTML, XHTML, and plain-text files and
+emits Vale JSON without rewriting them. It rejects directories, binary formats,
+and unsupported options. XHTML uses the HTML parser. Check XML validity, macros,
+and CDATA separately when working with storage markup. Use editorial judgment
+for grammar and meaning. When a checker is unavailable, review the text manually
+and record that limitation. Preserve project lint rules during a prose edit.
+
 ## Deliberate rule choices
 
 The package pins Vale 3.29.0, Microsoft v0.15.2, Google v0.7.2, RedHat v688,

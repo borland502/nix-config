@@ -1,15 +1,15 @@
 ---
 name: document-editorial
-description: Use when drafting, revising, or proofreading technical documents for Confluence, PDF, Word/DOCX, or standalone document files, including their source drafts. Covers grammar, style, and readability; excludes ordinary chat, commit/PR messages, code comments, and formatting-only work.
+description: Use when drafting, revising, or proofreading engineering prose, including READMEs, pull request (PR) titles, descriptions and review comments, Jira tickets, commit messages, release notes, Confluence pages, Word documents, PDFs, and their drafts. Use code-comments for in-source comments and docstrings.
 ---
 
 # Document editorial review
 
-Apply a shared prose review before the destination-specific document workflow.
-Respect the requested audience, scope, established terminology, and house style.
-Read [style principles](references/style.md) when editing; they adapt Elements
-of Style for modern technical documents. Use the project's chosen style guide
-first, with Microsoft as the default.
+Use the project's chosen style guide and [style principles](references/style.md)
+for engineering prose. For source comments and docstrings, use
+[code-comments](../code-comments/SKILL.md). A review reply on a line of code
+is editorial prose. A suggested replacement comment in that reply follows the
+source-comment conventions.
 
 ## Preserve meaning
 
@@ -36,33 +36,34 @@ Treat active voice and short sentences as choices. Passive voice can correctly
 emphasize a result or an unknown actor. Do not turn uncertain claims into facts
 or remove a negative condition merely to make a sentence positive.
 
+## Write for the destination
+
+- **README files.** Lead with what readers can do. Give prerequisites before
+  commands and describe how to recognize success. Preserve literal commands,
+  relative links, and anchors when revising.
+- **Pull requests.** Follow the repository template. Name the change in the
+  title. In the description, explain why it matters, what behavior changes,
+  and which checks ran. In a review comment, identify the affected behavior
+  and its consequence. In a reply, answer the question or identify the fix
+  and how it was verified.
+- **Jira tickets.** Give the summary a specific outcome or symptom. Preserve
+  scope, issue keys, and field structure. For a bug, distinguish observed and
+  expected behavior. Phrase agreed acceptance criteria as observable outcomes.
+  Flag missing requirements for the owner.
+- **Commit messages and release notes.** Explain the change at the level the
+  reader needs. Follow repository conventions and use verified details.
+
 ## Check source text
 
-Use the project's configured prose checker when one exists. Otherwise,
-`editorial-lint` offers pinned Microsoft (default), Google, and Red Hat profiles.
-Read [profile selection](references/profiles.md) for audience guidance, rule
-exceptions, and custom configurations. Honor the chosen guide and keep it across
-Confluence, Word, and PDF exports.
+Use the project's prose checker when configured. Otherwise, run `editorial-lint`
+on explicit Markdown, HTML, XHTML, or plain-text sources. Microsoft is the
+default. See [profile selection](references/profiles.md) for Google and Red Hat
+profiles, spelling exclusions, and project configurations.
 
-```sh
-editorial-lint report.md
-editorial-lint --profile google page.xhtml notes.txt
-```
-
-The helper accepts explicit Markdown, HTML, XHTML, and plain-text files. It emits
-Vale JSON without rewriting sources. Its packaged configuration is independent
-of the project's `.vale.ini`. Put `--profile` before files; unsupported options,
-directories, and binary formats are rejected. `Vale.Spelling`, `Google.Spelling`,
-and `RedHat.Spelling` are disabled; other term rules still apply. Review spelling
-and technical identifiers in the editorial pass.
-
-Inspect the findings, including suggestions even when exit status is zero.
-Apply only changes that preserve meaning. Recheck changed sources; report
-unresolved findings when material. Do not install tools or alter project rules
-just to obtain a clean report. If the checker is unavailable, complete the
-editorial review and state that automated checks were not run. Vale provides
-style checks, not comprehensive grammar validation. XHTML uses the HTML parser;
-review XML validity, Confluence macros, and CDATA separately.
+Inspect suggestions even when the checker exits successfully. Review spelling
+and technical terms, apply changes that preserve meaning, and recheck the
+edited text. If the checker is unavailable, complete a manual review and say
+which check was skipped. Check XHTML validity and Confluence macros separately.
 
 ## Preserve the output format
 
@@ -82,7 +83,5 @@ review XML validity, Confluence macros, and CDATA separately.
 - **Markdown/HTML/XHTML sources:** Preserve code, links, anchors, and renderer-specific
   structure; use the Markdown skill when applicable.
 
-Before delivery, compare the revision with the original for technical meaning
-and completeness. Check the rendered output with its artifact skill. Keep
-validation notes and unresolved questions in the handoff, outside the document
-unless the user requested annotations.
+Compare the revision with the original for accuracy and completeness. Report
+material validation gaps in the handoff unless the user requested annotations.
