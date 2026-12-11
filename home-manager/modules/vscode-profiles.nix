@@ -403,21 +403,29 @@
         // {
           "eslint.useFlatConfig" = true;
           # Profile-level defaults work without a per-project launch.json.
-          # Select main.js or main.ts in Run and Debug, then use F5.
-          "launch" = {
-            version = "0.2.0";
-            configurations = map (entryPoint: {
-              name = "Node.js: ${entryPoint}";
+          "launch" = let
+            launchFile = label: program: {
+              name = "Node.js: ${label}";
+              inherit program;
               type = "node";
               request = "launch";
-              program = "\${workspaceFolder}/${entryPoint}";
               cwd = "\${workspaceFolder}";
               console = "integratedTerminal";
               # Node 24 runs erasable TypeScript directly. Projects needing
               # tsconfig transforms or loaders can use a workspace config.
               runtimeExecutable = "${pkgs.nodejs}/bin/node";
               skipFiles = ["<node_internals>/**"];
-            }) ["main.js" "main.ts"];
+            };
+          in {
+            version = "0.2.0";
+            configurations =
+              [(launchFile "Current File" "\${file}")]
+              ++ map (entryPoint: launchFile entryPoint "\${workspaceFolder}/${entryPoint}") [
+                "index.js"
+                "index.ts"
+                "main.js"
+                "main.ts"
+              ];
           };
           "javascript.updateImportsOnFileMove.enabled" = "always";
           "typescript.updateImportsOnFileMove.enabled" = "always";
