@@ -65,6 +65,22 @@ in {
     done
   '';
 
+  # Copilot CLI resolves personal agents first by ID and accepts display names
+  # on invocation. Qualify both so a repository can use the original role name.
+  # Dispatch selects Copilot's catalog model for the tier. A Claude alias here
+  # would pin that role independently of the caller's global selection.
+  copilotPersonalAgentDir =
+    pkgs.runCommand "copilot-personal-agents" {
+      nativeBuildInputs = [pkgs.yq-go];
+    } ''
+      mkdir -p "$out"
+      for agent in ${../../ai-tools/agents}/*.agent.md; do
+        filename=$(basename "$agent" .agent.md)
+        export agent_id="nix-config-$filename"
+        yq --front-matter=process '.name = strenv(agent_id) | del(.model)' "$agent" > "$out/$agent_id.agent.md"
+      done
+    '';
+
   # Generate a Copilot plugin marketplace manifest and per-plugin metadata
   # from the existing ai-tools/skills and ai-tools/agents source trees.
   # Output layout mirrors the awesome-copilot plugin registry format:
@@ -160,8 +176,8 @@ in {
   # (ensureCodexModelTiers) swaps each floor for the newest catalog slug of its
   # family when copying the agents into $CODEX_HOME/agents. An agent without
   # `model:` inherits the parent session's model. An unknown alias fails the
-  # build rather than silently running on the parent's model. Reasoning effort
-  # is left to the model's default. Copilot-only frontmatter (tools,
+  # build rather than silently running on the parent's model. Effort and speed
+  # are left unset here for the global dispatch policy. Copilot frontmatter (tools,
   # argument-hint) is dropped. The filename stem is the name: Codex spawns by
   # `name`, and some agents set a display name with spaces ("Ops Agent").
   codexAgentDir = let

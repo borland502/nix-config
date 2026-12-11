@@ -42,15 +42,13 @@ Do not commit it unless your human partner explicitly asked for it as a
 tracked repository deliverable. Their preferences for the location
 override this default.
 
-**Builder check** (for a project): dispatch a fresh subagent with
-[builder-check-prompt.md](../builder-check-prompt.md). Dispatch it on the
-**mid** tier: it is one read of a document, not a design decision, and an
-omitted model inherits the session's high tier (resolve tiers via
-`~/.config/instructions/agent-reference.md` § Model Tiers). When you tell
-your human partner you're writing it up, say a reviewer will read it
-first and you may come back once with a few questions. Don't hand over
-the document until the check is back. Sort what the builder asks into
-three piles:
+**Builder check** (for a project): follow the project's delegation and output
+rules. If the parent owns review, check the design directly. For a delegated
+check, use the project design reviewer or, when none applies, the
+[general-purpose prompt](../builder-check-prompt.md). Use the global **mid**
+tier, effort and speed for the delegate. Tell the user when the design review
+could lead to a question. Finish the check before handing over the design.
+Sort what the builder asks into three piles:
 
 - **Answered already** by the conversation or the project: put the answer
   in the document.

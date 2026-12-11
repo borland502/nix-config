@@ -59,8 +59,10 @@ workflows through `task` — do not hand-assemble `nixos-rebuild` /
   never below the floor slugs there. The only versioned IDs are those floors:
   raise them when activation warns they lag the catalog. The session default
   is the **high** tier on every harness (Claude `opus`, Copilot and a fresh
-  Codex config the newest `sol`); subagent dispatch still picks the tier per
-  role from the role→tier map in agent-reference.md § Model Tiers.
+  Codex config the newest `sol`). Use project roles for their work, tools and
+  output. Global role tiers, reasoning effort and Fast mode always take
+  precedence over project settings.
+  Follow the dispatch procedure in `agent-reference.md` § Project roles.
   (Copilot's `help config` model list lags the backend, so don't gate on it.)
 - Secrets go through sops — use the sec-sops-encrypt skill.
 - For build/switch failures use the ops-nix-pitfalls skill; for chezmoi

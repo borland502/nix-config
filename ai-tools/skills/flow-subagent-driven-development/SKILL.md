@@ -48,13 +48,14 @@ completed tasks. Record each task's starting commit before delegation.
 
 ## Model and review bounds
 
-Choose explicit capability tiers and resolve them through the harness's current
-model map: low for mechanical complete specs, mid for integration, prose-driven
-implementation and substantive task review, high for architecture. Honor tool
-availability and role restrictions. Read [tiers and status](references/model-tiers-and-status.md)
-before dispatching; omitted models can inherit an unsuitable session model.
+Select the project role that covers the assignment. Adapt the brief to its
+scope and output and assign uncovered checks separately. For every role use
+the global model tier, reasoning effort and Fast mode. Check conflicts using
+[tiers and status](references/model-tiers-and-status.md) before dispatch.
 
-The final whole-branch review starts on mid. After a clean mid round, run a
+Use low for a mechanical task with a complete specification, mid for integration,
+prose-driven implementation and substantive task review, and high for architecture.
+Start the final whole-branch review on mid. After a clean mid round, run a
 high-tier confirming review; at most two high passes per branch. Findings go to
 one fixer with the complete list, covering tests and report contract; return to
 mid after fixes and re-earn high only from a clean round. Escalate unresolved
@@ -64,7 +65,7 @@ on high or silently discard the accumulated Minor list.
 Read [review gates](references/review-gates.md) when preparing reviewers/fixers,
 and [file handoffs and progress](references/file-handoffs-and-progress.md) for
 artifact contracts and recovery. Pass paths and commit IDs; do not paste whole
-reports, plans, diffs or prior-task history into prompts. Use the existing
+reports, plans, diffs or prior-task history into prompts. For fallback roles use the
 [implementer](implementer-prompt.md), [task reviewer](task-reviewer-prompt.md) and
 [final reviewer](../git-request-review/code-reviewer.md) templates.
 

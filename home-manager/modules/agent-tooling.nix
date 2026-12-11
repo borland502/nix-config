@@ -157,8 +157,9 @@ in {
       # it still needs the literal copilot/skills + copilot/agents dirs below.
       # COPILOT_HOME (zsh.nix as $XDG_CONFIG_HOME/copilot) is the parallel of
       # CLAUDE_CONFIG_DIR.
+      "copilot/instructions/nix-defaults.instructions.md".source = copilot;
       "copilot/agents" = {
-        source = ../../ai-tools/agents;
+        source = agentInstructions.copilotPersonalAgentDir;
         recursive = true;
       };
       "copilot/skills" = {

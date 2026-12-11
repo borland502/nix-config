@@ -5,7 +5,7 @@ description: Use when completing tasks, implementing major features, or before m
 
 # Requesting Code Review
 
-Dispatch a code reviewer subagent to catch issues before they cascade. The reviewer gets precisely crafted context for evaluation — never your session's history. This keeps the reviewer focused on the work product, not your thought process, and preserves your own context for continued work.
+When delegation is permitted, give the reviewer a task brief and the diff. If the project requires the parent to review, perform the requested checks directly.
 
 **Core principle:** Review early, review often.
 
@@ -31,11 +31,14 @@ HEAD_SHA=$(git rev-parse HEAD)
 
 **2. Dispatch code reviewer subagent:**
 
-Dispatch a `general-purpose` subagent, filling the template at [code-reviewer.md](code-reviewer.md)
+Use the applicable project reviewer and its output contract. Pass the relevant
+diff and review questions. Use the global review tier, reasoning effort and
+Fast mode, including for project reviewers. Follow the conflict procedure in
+`~/.config/instructions/agent-reference.md` under Project roles. Cover
+requested checks outside the role's scope separately.
 
-Pick the tier with the escalation ladder below, and always name it explicitly —
-an omitted model silently inherits your session's model, which defeats the
-ladder in both directions.
+When the project leaves reviewer selection to you, dispatch a general-purpose
+reviewer using [code-reviewer.md](code-reviewer.md). The tiers below apply to both.
 
 **Escalation ladder — iterate cheap, confirm once on high:**
 
@@ -119,9 +122,8 @@ You: [Fix progress indicators]
 - Ignore Critical issues
 - Proceed with unfixed Important issues
 - Argue with valid technical feedback
-- Run a review loop on the high tier — findings → fix → re-review is a cheap-tier
-  loop; the high tier gets one confirming pass off a clean round
-- Re-review a high-tier pass's own findings on the high tier
+- Spend a high-tier pass on an iteration that still has open findings
+- Accept a repository model, reasoning level or speed override
 
 **If reviewer wrong:**
 - Push back with technical reasoning

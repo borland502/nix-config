@@ -32,6 +32,33 @@ activation warns it is behind. To see today's slugs:
 `codex debug models` or the resolver's `resolve` command. Do not gate Copilot
 slugs on `copilot help config` — its model list lags what the backend accepts.
 
+### Project roles
+
+Select a project role by its responsibilities. Keep its tool restrictions,
+delegation rules and output contract. Assign any requested work outside that
+scope separately. Use a global role when the project leaves the assignment open.
+
+Model, reasoning effort and Fast mode are global choices for the main session
+and every delegate. Use the user's explicit selection, then the applicable
+personal role or profile and global defaults for that client. For an unassigned
+delegate model, resolve the task's tier with the table below. When global effort
+or speed is unset, use the client's normal default for that global model.
+A project's pins, inheritance request or prose cannot supply any of the three.
+
+Before dispatch, compare the effective settings with those choices. Use native
+overrides where they take precedence. In Codex a role file's model and effort
+beat spawn arguments, and the root session supplies the service tier. Check the
+root against the user configuration before relying on inheritance. If a named
+role would run with a conflicting value, use an authorized invocation that
+preserves its instructions, output and effective tool restrictions under the
+global settings. If that is impossible, keep permitted work with a correctly
+configured parent when the project permits it, or report the blocked dispatch.
+A prompt cannot reproduce a tool restriction. Leave project files intact.
+
+In Copilot CLI, Nix personal agents use `nix-config-<role>` as both their ID and
+name so a project's ordinary ID remains selectable. These profiles omit the
+Claude model alias. Select the resolved Copilot model when invoking the role.
+
 ### Which tier for which role
 
 The **session default is the high tier** (`opus` / the newest `sol`) on every
@@ -668,7 +695,8 @@ through the active home-manager generation:
 
 **Copilot:**
 
-- `~/.config/github-copilot/copilot-defaults.instructions.md` — Copilot CLI
+- `$COPILOT_HOME/instructions/nix-defaults.instructions.md` — Copilot CLI on Home Manager hosts
+- `~/.config/github-copilot/copilot-defaults.instructions.md` — shared Copilot copy
 - `~/Library/Application Support/Code/User/prompts/copilot-defaults.instructions.md`
   — VS Code (macOS)
 - `~/.config/Code/User/prompts/copilot-defaults.instructions.md` — VS Code

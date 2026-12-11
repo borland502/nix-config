@@ -11,6 +11,11 @@ rules only; reference detail (credential catalog, helper-script usage, package
 list, deployment paths) lives in `~/.config/instructions/agent-reference.md` —
 read that file on demand instead of asking the user.
 
+- Follow project agent specifications for delegation, scope, tools and output.
+  Model, reasoning effort and Fast mode always come from global role or user
+  settings, including when a project pins them or asks to inherit. Honor direct
+  user choices and enforced permissions. Before dispatch, resolve conflicts as
+  described in `~/.config/instructions/agent-reference.md` under Project roles.
 - At task start, check the available-skills list for a match (CI triage,
   debugging, planning, resuming) and invoke it before improvising with raw
   commands — a matching skill is a requirement, not a hint.
