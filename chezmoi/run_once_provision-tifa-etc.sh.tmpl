@@ -8,7 +8,8 @@
 # reinstall. This script is the only thing that reproduces them.
 #
 # Sections 3 and 6 also touch the boot path (initramfs and the Limine kernel
-# cmdline respectively), so both require a reboot to take effect.
+# cmdline respectively), so both require a reboot to take effect. Section 9
+# (sound driver option) needs a reboot too, but no initramfs rebuild.
 #
 # run_once_ (not run_onchange_) is deliberate: chezmoi keys it on the rendered
 # script's hash in its own state DB, so it fires again on a fresh install where
@@ -413,6 +414,30 @@ else
   note "skipped    ufw (not installed)"
 fi
 
+# --- 9. headset mic on the combo jack ---------------------------------------
+#
+# The wired headset mic never appeared in the Plasma audio widget. The kernel
+# picked a blank generic fixup for this Dell's Realtek ALC289
+# ("ALC289: picked fixup  (pin match)"), so the headset mic pin (0x19) only got
+# a Phantom jack. With no presence detection every input port reads
+# "availability unknown" and WirePlumber never moves off the internal mic. The
+# headset mic is a port of "Built-in Audio Analog Stereo", not its own source.
+#
+# snd_hda_intel is not in the initramfs, so this needs a reboot but no
+# mkinitcpio. Verify with the drift check at the end of this script.
+
+if install_if_changed /etc/modprobe.d/alc289-headset.conf 0644 <<'PAYLOAD'; then
+# Dell ALC289 (subsystem 0x10280a69): enable combo-jack headset mic detection.
+#
+# Without a model the kernel picks a generic pin-match fixup and the headset
+# mic only gets a Phantom jack, so PipeWire never switches to it.
+#
+# Managed by chezmoi/run_once_provision-tifa-etc.sh.tmpl in the nix-config repo.
+options snd-hda-intel model=dell-headset-multi
+PAYLOAD
+  note "REBOOT REQUIRED for the headset-mic quirk to take effect"
+fi
+
 # --- drift checks -----------------------------------------------------------
 #
 # Non-fatal. These catch the ways this script rots silently.
@@ -486,6 +511,15 @@ if [ -r /sys/module/pstore/parameters/backend ]; then
     note "ok         pstore backend=$backend"
     ;;
   esac
+fi
+
+# Headset mic: section 9 only works if the kernel loaded the Dell fixup. A blank
+# fixup name after a reboot means the model= quirk did not take.
+if [ -r /sys/module/snd_hda_intel/parameters/model ] &&
+  grep -q 'dell-headset-multi' /sys/module/snd_hda_intel/parameters/model &&
+  journalctl -b -k --no-pager 2>/dev/null | grep -q 'ALC289: picked fixup  (pin match)'; then
+  warn "snd-hda-intel model=dell-headset-multi is loaded but ALC289 still took"
+  warn "the generic pin-match fixup — the headset-mic quirk did not apply."
 fi
 
 note "done"
