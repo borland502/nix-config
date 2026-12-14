@@ -3,8 +3,8 @@
 Use these principles with the document's house style and audience. They adapt
 William Strunk Jr.'s public-domain *The Elements of Style* (1918), as packaged
 for agents by [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style).
-This compact adaptation keeps the scope on documents; it does not import the
-upstream skill's trigger for all human-readable prose.
+Apply the same principles to README instructions, pull request discussions, and
+issue descriptions, taking the reader and the destination into account.
 
 ## Sentence and paragraph choices
 

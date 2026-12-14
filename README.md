@@ -443,10 +443,10 @@ document skills provide the corresponding authoring and verification workflow.
 ### Shared editorial review
 
 The [document-editorial skill](ai-tools/skills/document-editorial/SKILL.md)
-reviews grammar, style, and readability for Confluence pages, Word documents,
-PDFs, and standalone document sources. It preserves technical meaning, commands,
-requirements, and uncertainty. Its trigger excludes ordinary chat, commit
-messages, and code comments.
+covers READMEs, pull request descriptions and review replies, Jira tickets,
+commit messages, release notes, Confluence pages, Word documents, and PDFs.
+The [code-comments skill](ai-tools/skills/code-comments/SKILL.md) covers inline
+comments, API documentation comments, and docstrings in source code.
 
 Home Manager installs Vale and `editorial-lint`. The helper checks explicit
 Markdown, HTML, XHTML, or plain-text files using one selected style profile:
