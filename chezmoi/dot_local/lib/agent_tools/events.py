@@ -186,7 +186,7 @@ class Event:
         return tuple(self)[key]
 
     def evidence(self, *, full_output=False, text_limit=2000):
-        """Bound machine summaries; original sources and index retain full text."""
+        """Bound machine summaries while retaining locators for the original evidence."""
         value = asdict(self)
         for key in ("output", "command"):
             text = value[key]

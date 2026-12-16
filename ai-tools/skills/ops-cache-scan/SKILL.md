@@ -38,6 +38,9 @@ enrichment, section interpretation and archive retrieval. Read
 records, hooks, native capture coverage or retention; it explains the legacy
 format and collector limits. Neither reference is required for every lookup.
 
+For ad hoc SQL or a snapshot of script and event counts, see the
+[metadata index](references/metadata-index.md).
+
 ## Evidence rules
 
 Distinguish actual failed invocations from heuristic text matches. A successful

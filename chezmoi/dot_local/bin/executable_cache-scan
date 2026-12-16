@@ -40,6 +40,7 @@ usage() {
 	cat <<'EOF'
 Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
                   [--json|--evidence] [-t|--transcript] [--diffs] [--classify] [--audit|--scripts] [-v|--verbose]
+       cache-scan --index-path
 
   --days N         Look back N days by file mtime (default: 2; 21 with
                    --classify)
@@ -59,10 +60,12 @@ Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
                    (stale-aws-creds, stat-dialect, zsh-nullglob, …) and print
                    counts + example commands (needs python3)
       --audit      Consolidate actual tool errors, heuristic failure signals,
-                   and recurring script artifacts (default window: 30 days)
+                   and recurring script artifacts (default window: 30 days).
+                   Use --limit 0 for counts without command or path examples.
       --scripts    List recurring script families and sample paths only.
                    Skips logs and transcripts. Use --days (default: 30),
                    --date, or --limit to narrow the inventory.
+      --index-path Print the SQLite metadata index path and exit without scanning.
       --json       Machine evidence with source lines; output/command capped at 2000 chars
       --evidence   Alias for --json; --limit caps each native/hook/heuristic array
                    to its newest N records (0 emits none); totals/omitted counts remain
@@ -101,6 +104,8 @@ audit=0
 scripts=0
 json=0
 full_output=0
+argument_count=$#
+index_path_only=0
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -158,6 +163,13 @@ while [[ $# -gt 0 ]]; do
 	--scripts)
 		scripts=1
 		;;
+	--index-path)
+		if ((argument_count != 1)); then
+			echo '--index-path is a standalone option' >&2
+			exit 1
+		fi
+		index_path_only=1
+		;;
 	-h | --help)
 		usage
 		exit 0
@@ -212,6 +224,9 @@ py="$(find_python)" || {
 
 # Use the same configured roots as native, classify and audit scanning.
 scan_lib="$(cd -- "$(dirname -- "$0")/../lib" && pwd)/cache_scan.py"
+if ((index_path_only)); then
+	exec "$py" "$scan_lib" index-path "$days" "$limit" "$date_filter" "$session"
+fi
 if ((scripts)); then
 	exec "$py" "$scan_lib" scripts "$days" "$limit" "$date_filter" "$session"
 fi

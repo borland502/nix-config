@@ -43,8 +43,8 @@
   Existing native error/ambiguity counts describe all eligible observations.
   Selected command/output text is capped at 2000 characters, with original
   character counts and truncation flags. `--full-output` lifts these text caps
-  only; the record cap remains. Originals and the native event index retain
-  complete evidence. Hook and native counts can overlap; do not add them blindly.
+  only; the record cap remains. The original sources retain the complete
+  evidence. Hook and native counts can overlap; do not add them blindly.
 - `-v|--verbose` add the command timeline and keyword scan (default output is
   intentionally terse to keep token cost low — read the default first and only
   reach for `--verbose` when you need the full timeline).

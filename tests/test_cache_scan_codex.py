@@ -1,8 +1,10 @@
 #!/usr/bin/env python3
 """Synthetic native-session and cache-family integration regressions."""
 import datetime as dt
+from contextlib import closing
 import json
 import os
+import sqlite3
 from pathlib import Path
 import subprocess
 import tempfile
@@ -11,6 +13,72 @@ import unittest
 SCANNER = Path(__file__).resolve().parents[1] / "chezmoi/dot_local/bin/executable_cache-scan"
 
 class CacheScanTests(unittest.TestCase):
+    def test_warm_focused_scan_skips_ineligible_sources(self):
+        self.write_session("unrelated", [self.event({"type": "function_call_output", "output": "Error: irrelevant"})])
+        self.write_session("chosen", [self.event({"type": "function_call_output", "output": "Error: chosen"})])
+        self.scan("--json")
+        data = json.loads(self.scan("--json", "--session", "chosen"))
+        self.assertEqual(data["error_observations"], 1)
+        self.assertEqual(data["index"]["skipped_sources"], 1)
+        self.assertEqual(data["index"]["replayed_sources"], 1)
+
+    def test_focused_scans_keep_unvisited_sources_and_prune_deleted(self):
+        first = self.write_session("first", [self.event({"type": "function_call_output", "output": "Error: one"})])
+        second = self.write_session("second", [self.event({"type": "function_call_output", "output": "Error: two"})])
+        data = json.loads(self.scan("--json"))
+        index = Path(data["index"]["path"])
+        self.scan("--json", "--session", "first")
+        with closing(sqlite3.connect(index)) as db, db:
+            self.assertEqual(db.execute("SELECT count(*) FROM event_sources").fetchone()[0], 2)
+        second.unlink()
+        self.scan("--json", "--session", "first")
+        with closing(sqlite3.connect(index)) as db, db:
+            self.assertEqual(db.execute("SELECT path FROM event_sources").fetchall(), [(str(first.resolve()),)])
+
+    def test_legacy_json_is_ignored_and_rebuilt_from_source(self):
+        self.write_session("legacy", [self.event({"type": "function_call_output", "output": "Error: actual"})])
+        legacy = self.home / ".cache/agent-scan-index/events.json"
+        legacy.parent.mkdir(parents=True)
+        legacy.write_text('{"schema": 2, "sources": {"fabricated": "private"}}')
+        data = json.loads(self.scan("--json", "--session", "legacy"))
+        self.assertEqual(data["index"]["parsed_sources"], 1)
+        self.assertEqual(data["error_observations"], 1)
+        self.assertIn("actual", data["events"][0]["output"])
+
+    def test_locked_index_uses_fresh_source(self):
+        self.write_session("locked", [self.event({"type": "function_call_output", "output": "Error: live evidence"})])
+        data = json.loads(self.scan("--json", "--session", "locked"))
+        with closing(sqlite3.connect(data["index"]["path"])) as db, db:
+            db.execute("BEGIN EXCLUSIVE")
+            data = json.loads(self.scan("--json", "--session", "locked"))
+            self.assertEqual(data["error_observations"], 1)
+            self.assertIn("live evidence", data["events"][0]["output"])
+
+    def test_index_does_not_classify_message_prose_as_a_failure(self):
+        self.write_session("message-category", [self.event({"type": "message", "role": "user", "content": [{"type": "input_text", "text": "Permission denied"}]})])
+        data = json.loads(self.scan("--json"))
+        with closing(sqlite3.connect(data["index"]["path"])) as db, db:
+            rows = db.execute("SELECT kind, category FROM event_metadata WHERE kind='user'").fetchall()
+        self.assertEqual(rows, [("user", None)])
+
+    def test_missing_metadata_row_forces_source_replay(self):
+        self.write_session("missing-row", [self.event({"type": "function_call_output", "output": "Error: still present"})])
+        data = json.loads(self.scan("--json", "--session", "missing-row"))
+        with closing(sqlite3.connect(data["index"]["path"])) as db, db:
+            db.execute("DELETE FROM event_metadata")
+        data = json.loads(self.scan("--json", "--session", "missing-row"))
+        self.assertEqual(data["error_observations"], 1)
+        self.assertEqual(data["index"]["parsed_sources"], 1)
+
+    def test_index_contains_metadata_without_source_text(self):
+        self.write_session("privacy", [self.event({"type": "function_call_output", "output": "Error: secret-unique-payload"})])
+        data = json.loads(self.scan("--json", "--session", "privacy"))
+        index = Path(data["index"]["path"])
+        self.assertEqual(index.name, "scan.sqlite3")
+        with closing(sqlite3.connect(index)) as db, db:
+            self.assertEqual(db.execute("select count(*) from event_metadata").fetchone()[0], 1)
+        self.assertNotIn(b"secret-unique-payload", index.read_bytes())
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -299,9 +367,8 @@ class CacheScanTests(unittest.TestCase):
         )
         data = json.loads(self.scan("--json", "--session", "schema"))
         index = Path(data["index"]["path"])
-        content = json.loads(index.read_text())
-        content["schema"] = -1
-        index.write_text(json.dumps(content))
+        with closing(sqlite3.connect(index)) as db, db:
+            db.execute("PRAGMA user_version=99")
         self.assertEqual(
             json.loads(self.scan("--evidence", "--session", "schema"))["index"][
                 "parsed_sources"
@@ -356,9 +423,8 @@ class CacheScanTests(unittest.TestCase):
         self.write_session("bad-index", [self.event({"type":"function_call_output", "output":"Error: valid source"})])
         result = json.loads(self.scan("--json", "--session", "bad-index"))
         index = Path(result["index"]["path"])
-        saved = json.loads(index.read_text())
-        next(iter(saved["sources"].values()))["events"][0]["session"] = 123
-        index.write_text(json.dumps(saved))
+        with closing(sqlite3.connect(index)) as db, db:
+            db.execute("UPDATE event_metadata SET line=0")
         result = json.loads(self.scan("--json", "--session", "bad-index"))
         self.assertEqual(result["error_observations"], 1)
         self.assertEqual(result["index"]["parsed_sources"], 1)
@@ -388,12 +454,11 @@ class CacheScanTests(unittest.TestCase):
         self.write_session("timestamp-index", [self.event({"type":"function_call_output", "output":"Error: usable timestamp"})])
         data = json.loads(self.scan("--json", "--session", "timestamp-index"))
         index = Path(data["index"]["path"])
-        saved = json.loads(index.read_text())
-        for stamp in (float("nan"), float("inf"), float("-inf"), 1e300, -1e300, 253402300800, 10**1000):
+        for stamp in (float("nan"), float("inf"), float("-inf"), 1e300, -1e300, 253402300800):
             for mode in ("--json", "--audit"):
                 with self.subTest(stamp=repr(stamp)[:30], mode=mode):
-                    next(iter(saved["sources"].values()))["events"][0]["timestamp"] = stamp
-                    index.write_text(json.dumps(saved))
+                    with closing(sqlite3.connect(index)) as db, db:
+                        db.execute("UPDATE event_metadata SET timestamp=?", (stamp,))
                     output = self.scan(mode, "--session", "timestamp-index", "--date", self.today)
                     if mode == "--json":
                         data = json.loads(output)
@@ -406,9 +471,8 @@ class CacheScanTests(unittest.TestCase):
         self.write_session("old-schema", [self.event({"type":"function_call_output", "output":"Error: current source"})])
         data = json.loads(self.scan("--json", "--session", "old-schema"))
         index = Path(data["index"]["path"])
-        saved = json.loads(index.read_text())
-        saved["schema"] = 1
-        index.write_text(json.dumps(saved))
+        with closing(sqlite3.connect(index)) as db, db:
+            db.execute("PRAGMA user_version=99")
         self.assertEqual(json.loads(self.scan("--json", "--session", "old-schema"))["index"]["parsed_sources"], 1)
 
     def test_machine_evidence_caps_each_array_and_reports_omissions(self):
@@ -463,10 +527,10 @@ class CacheScanTests(unittest.TestCase):
                         self.assertEqual(data["record_limit"], limit)
         for source, original in originals.items():
             self.assertEqual(source.read_bytes(), original)
-        index = json.loads(Path(data["index"]["path"]).read_text())
-        indexed = next(iter(index["sources"].values()))["events"]
-        self.assertEqual(len(indexed), 3)
-        self.assertTrue(all(len(row["output"]) > 2000 for row in indexed))
+        index = Path(data["index"]["path"])
+        with closing(sqlite3.connect(index)) as db, db:
+            self.assertEqual(db.execute("SELECT count(*) FROM event_metadata WHERE parser='native:codex'").fetchone()[0], 3)
+        self.assertNotIn(b"record-2", index.read_bytes())
 
     def test_evidence_output_is_bounded_with_explicit_full_output_opt_in(self):
         output = "ordinary boilerplate\n" * 2000 + "Permission denied: meaningful failure at end"

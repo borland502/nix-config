@@ -732,9 +732,10 @@ Cache evidence JSON (`cache-scan --json` or `--evidence`) applies `--limit N`
 to each native, hook and heuristic observation array, with total, selected and
 omitted record counts. Selected command and output fields are bounded to 2,000
 characters with truncation and original-size metadata. `--full-output` lifts
-selected-record text caps only; record caps remain. The private event index
-preserves full source text and reuses unchanged native sources; source files
-are never rewritten by the scanner.
+selected-record text caps only; record caps remain. `cache-scan --index-path`
+prints the private SQLite index location. The scanner uses source signatures,
+event metadata and script digests to narrow the files it needs to read.
+The original sources supply command text, outputs and conversation content.
 
 ## Linux sudo askpass
 
