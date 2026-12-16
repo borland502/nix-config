@@ -46,11 +46,24 @@ LOG
 touch -t 202608011000 $tmp/home/.cache/copilot/session_retained-session.log
 
 helper=$repo_root/chezmoi/dot_local/bin/executable_cache-scan
+index_path=$($helper --index-path)
+[[ $index_path == $XDG_CACHE_HOME/agent-scan-index/scan.sqlite3 ]] || fail 'unexpected index path'
+[[ $(XDG_CACHE_HOME= $helper --index-path) == $HOME/.cache/agent-scan-index/scan.sqlite3 ]] || fail 'empty XDG cache home missed the home fallback'
+[[ ! -e $index_path ]] || fail 'index-path created the database'
 scripts=$($helper --scripts --days 30 --limit 1)
 assert_contains "$scripts" 'github-review'
 assert_contains "$scripts" '2026-09-01-pr-review/threads.graphql'
 assert_not_contains "$scripts" 'TOOL ERRORS'
-[[ ! -e $XDG_CACHE_HOME/agent-scan-index ]] || fail 'script inventory touched the transcript index'
+[[ -e $XDG_CACHE_HOME/agent-scan-index/scan.sqlite3 ]] || fail 'script inventory did not create the index'
+python3 - "$index_path" <<'PY'
+import sqlite3
+import sys
+from contextlib import closing
+
+with closing(sqlite3.connect(sys.argv[1])) as db:
+    for table in ("event_sources", "event_metadata"):
+        assert db.execute(f"SELECT count(*) FROM {table}").fetchone()[0] == 0
+PY
 
 audit=$($helper --audit --days 30 --limit 1)
 assert_contains "$audit" 'ACTUAL TOOL ERRORS'
@@ -60,6 +73,13 @@ assert_contains "$audit" 'github-review'
 assert_contains "$audit" 'second failure'
 assert_not_contains "$audit" 'first failure'
 assert_not_contains "$audit" 'graphql      2'
+
+totals=$($helper --audit --days 36500 --limit 0)
+assert_contains "$totals" 'errors=2 shown=0'
+assert_contains "$totals" 'jq-non-json-input'
+assert_not_contains "$totals" 'none found in retained native transcripts'
+assert_not_contains "$totals" 'gh api graphql'
+assert_not_contains "$totals" 'second failure'
 
 retained=$($helper --session retained-session)
 assert_contains "$retained" 'retained-marker'

@@ -153,6 +153,7 @@
     yq-go
     dasel
     gron # flatten JSON into greppable assignment lines (and back)
+    sqlite # sqlite3: query the cache-scan metadata index
     miller # mlr: CSV/TSV group-by, joins and statistics
     duckdb # SQL over JSON, CSV and Parquet files
     mdq # Extract sections from Markdown, like jq for JSON

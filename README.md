@@ -524,6 +524,21 @@ task hooks:install
 The hooks enforce formatting, generated-instruction consistency, instruction
 size, model-agnostic skill metadata, and public-repository secret hygiene.
 
+### Darwin CI result
+
+The `Darwin Build` check in `Nix Validation` reads the `Darwin worker`
+result for the same push or pull request revision. It accepts a successful
+build. It also accepts a cancelled job when GitHub reports both a hosted
+runner acquisition failure and macOS capacity constraints, no runner was
+assigned, and zero steps ran. The check summary links to the worker and
+records when the build was skipped for capacity. The raw worker keeps its
+original GitHub status.
+
+A failed build step, unexplained cancellation, or unavailable worker result
+blocks validation. After fixing a transient build failure on the same revision,
+rerun the worker first, then rerun the `Darwin Build` check. The other host
+builds and Gitleaks retain their own checks.
+
 ## Shell scripts
 
 Write new scripts in zsh, targeting version 5.9 or later. macOS ships that

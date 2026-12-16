@@ -26,17 +26,23 @@ from agent_tools.events import (
     reconcile,
 )
 from agent_tools.paths import agent_homes, capture_root, log_roots
-from agent_tools.event_index import EventIndex
+from agent_tools.event_index import EventIndex, index_path
+
+
+def read_source(path):
+    if path.suffix == ".zst":
+        result = subprocess.run(
+            ["zstdcat", str(path)], capture_output=True, text=True, errors="replace"
+        )
+        if result.returncode:
+            raise OSError("unable to decompress source")
+        return result.stdout
+    return path.read_text(errors="replace")
 
 
 def read(path):
     try:
-        if path.suffix == ".zst":
-            result = subprocess.run(
-                ["zstdcat", str(path)], capture_output=True, text=True, errors="replace"
-            )
-            return result.stdout if result.returncode == 0 else ""
-        return path.read_text(errors="replace")
+        return read_source(path)
     except OSError:
         return ""
 
@@ -152,49 +158,50 @@ def native_paths(home):
             yield path, agent
 
 
-def hook_failures(home):
+def hook_events(path, agent=None, include_messages=False):
+    with path.open(errors="replace") as stream:
+        for line_number, line in enumerate(stream, 1):
+            try:
+                event = json.loads(line)
+            except ValueError:
+                continue
+            if not isinstance(event, dict):
+                continue
+            name = str(event.get("event", "")).lower()
+            if name not in (
+                "posttoolusefailure", "stopfailure", "erroroccurred", "permissiondenied"
+            ):
+                continue
+            payload = normalize_hook(event.get("payload", {}))
+            if not payload:
+                continue
+            stamp = timestamp(
+                event.get("captured_at", event.get("timestamp")), path.stat().st_mtime
+            )
+            yield Event(
+                stamp,
+                str(event.get("session_id", "unknown")),
+                str(event.get("agent", "unknown")),
+                str(payload.get("tool_name", name)),
+                command(payload.get("tool_input", payload.get("tool_args", {}))),
+                body(payload.get("error", payload.get("message", payload))),
+                "error",
+                sources=[{"path": str(path), "line": line_number}],
+                origin="hook",
+                call_id=payload.get("tool_use_id", payload.get("tool_call_id")),
+            )
+
+
+def hook_failures(home, index=None, eligible=None):
     for root in capture_roots(home):
         for path in (root / "events").glob("*/*/events.jsonl"):
             try:
-                with path.open(errors="replace") as stream:
-                    for line_number, line in enumerate(stream, 1):
-                        try:
-                            event = json.loads(line)
-                        except ValueError:
-                            continue
-                        if not isinstance(event, dict):
-                            continue
-                        name = str(event.get("event", "")).lower()
-                        if name not in (
-                            "posttoolusefailure",
-                            "stopfailure",
-                            "erroroccurred",
-                            "permissiondenied",
-                        ):
-                            continue
-                        payload = normalize_hook(event.get("payload", {}))
-                        if not payload:
-                            continue
-                        stamp = timestamp(
-                            event.get("captured_at", event.get("timestamp")),
-                            path.stat().st_mtime,
-                        )
-                        yield Event(
-                            stamp,
-                            str(event.get("session_id", "unknown")),
-                            str(event.get("agent", "unknown")),
-                            str(payload.get("tool_name", name)),
-                            command(
-                                payload.get("tool_input", payload.get("tool_args", {}))
-                            ),
-                            body(payload.get("error", payload.get("message", payload))),
-                            "error",
-                            sources=[{"path": str(path), "line": line_number}],
-                            origin="hook",
-                            call_id=payload.get(
-                                "tool_use_id", payload.get("tool_call_id")
-                            ),
-                        )
+                if index is None:
+                    yield from hook_events(path)
+                else:
+                    yield from index.events(
+                        path, "hook", hook_events, eligible, namespace="hook"
+                    )
             except OSError:
                 continue
 
@@ -395,45 +402,58 @@ def native_events(path, agent, include_messages=False):
                         )
 
 
-def log_events(roots):
-    for path in unique(
-        p
-        for root in roots
-        for p in root.glob("session_*.log*")
+def log_source_events(path, agent=None, include_messages=False):
+    fallback = path.stat().st_mtime
+    sid = path.name.removeprefix("session_").split(".log")[0]
+    text = read_source(path)
+    starts = list(re.finditer(r"(?m)^## ", text))
+    for position, start in enumerate(starts):
+        end = starts[position + 1].start() if position + 1 < len(starts) else len(text)
+        rec = text[start.end() : end]
+        line_number = text.count("\n", 0, start.start()) + 1
+        header = re.match(r"\[([^]]+)\]", rec)
+        cmd = re.search(r"(?ms)^CMD: (.*?)(?=^STDOUT:|^STDERR:|^---|\Z)", rec)
+        cmd = cmd[1].strip() if cmd else ""
+        status = re.search(r"status=(\w+)", rec.split("\n", 1)[0])
+        if not heuristic_output(cmd, status[1] if status else "unknown"):
+            continue
+        output = re.search(r"(?ms)^(?:STDOUT|STDERR):\n(.*)", rec)
+        if output:
+            yield Event(
+                timestamp(header[1] if header else None, fallback),
+                sid, "cache", "Bash", cmd, output[1], "heuristic",
+                sources=[{"path": str(path), "line": line_number}],
+                origin="heuristic",
+            )
+
+
+def log_events(roots, index=None, eligible=None):
+    paths = (
+        p for root in roots for p in root.glob("session_*.log*")
         if re.fullmatch(r"session_[^.]+\.log(?:\.zst)?", p.name)
-    ):
-        fallback = path.stat().st_mtime
-        sid = path.name.removeprefix("session_").split(".log")[0]
-        text = read(path)
-        starts = list(re.finditer(r"(?m)^## ", text))
-        for index, start in enumerate(starts):
-            end = starts[index + 1].start() if index + 1 < len(starts) else len(text)
-            rec = text[start.end() : end]
-            line_number = text.count("\n", 0, start.start()) + 1
-            header = re.match(r"\[([^]]+)\]", rec)
-            cmd = re.search(r"(?ms)^CMD: (.*?)(?=^STDOUT:|^STDERR:|^---|\Z)", rec)
-            cmd = cmd[1].strip() if cmd else ""
-            status = re.search(r"status=(\w+)", rec.split("\n", 1)[0])
-            if not heuristic_output(cmd, status[1] if status else "unknown"):
-                continue
-            output = re.search(r"(?ms)^(?:STDOUT|STDERR):\n(.*)", rec)
-            if output:
-                yield Event(
-                    timestamp(header[1] if header else None, fallback),
-                    sid,
-                    "cache",
-                    "Bash",
-                    cmd,
-                    output[1],
-                    "heuristic",
-                    sources=[{"path": str(path), "line": line_number}],
-                    origin="heuristic",
+    )
+    for path in unique(paths):
+        try:
+            if index is None:
+                yield from log_source_events(path)
+            else:
+                yield from index.events(
+                    path, "cache", log_source_events, eligible, namespace="heuristic"
                 )
+        except OSError:
+            continue
 
 
-def families(roots, cutoff, date_filter, limit):
+def families(roots, cutoff, date_filter, limit, index):
+    from agent_tools.script_index import ScriptIndex
+
+    script_index = ScriptIndex(index)
+    observed = set()
+    walk_errors = []
     extensions = {".sh", ".bash", ".zsh", ".py", ".jq", ".graphql", ".sql", ".js", ".ts", ".go", ".mjs", ".nix"}
     excluded = {".git", "node_modules", "vendor", "site-packages", "dist", "build", "assets", "screenshots", "generated", "gh-graphql-snapshots", "trace", "traces", "playwright-report", "test-results", "blob-report"}
+    # When these classification rules change, bump EventIndex.SCHEMA and its
+    # PRAGMA user_version together; older indexes must not reuse stale labels.
     # Path tokens describe the helper's purpose. Content signals are explicit
     # service/tool syntax, not generic words such as thread, browser or stack.
     rules = [("github-review", r"github|graphql|reviews?|threads?|gh-pr", r"\bgh\s+(?:api|pr)\b|api\.github\.com|github\.com/[^/\s]+/[^/\s]+/(?:pull|issues)"),
@@ -447,7 +467,7 @@ def families(roots, cutoff, date_filter, limit):
     types = collections.defaultdict(collections.Counter)
     candidates = duplicates = pruned_dirs = skipped_generated = repository_trees = 0
     for root in roots:
-        for current, dirs, files in os.walk(root):
+        for current, dirs, files in os.walk(root, onerror=walk_errors.append):
             if Path(current).name == "agent-capture":
                 dirs[:] = [d for d in dirs if d == "capture"]
                 files = []
@@ -474,30 +494,38 @@ def families(roots, cutoff, date_filter, limit):
                 if logical.suffix in (".graphql", ".jq") and re.search(r"-\d{8}-\d{6}\.(?:graphql|jq)$", logical.name):
                     skipped_generated += 1
                     continue
+                observed.add(str(path))
                 try:
-                    mtime = path.stat().st_mtime
+                    stat = path.stat()
+                    mtime = stat.st_mtime
+                    cached = script_index.get(path, stat, logical.suffix, {rule[0] for rule in rules} | {"other-" + logical.suffix[1:]})
                     if mtime < cutoff or (date_filter and not dt.datetime.fromtimestamp(mtime).isoformat().startswith(date_filter)):
                         continue
-                    text = read(path)
+                    if cached is None:
+                        text = read(path)
+                        if not text:
+                            continue
+                        digest = hashlib.sha256(text.encode()).digest()
+                        relative = logical.name.lower()
+                        content = text[:8192]
+                        label = next((label for label, path_pattern, content_pattern in rules
+                                      if re.search(r"(?<![a-z])(?:" + path_pattern + r")(?![a-z])", relative)
+                                      or (content_pattern and re.search(content_pattern, content))), "other-" + logical.suffix[1:])
+                        script_index.put(path, stat, digest, label, logical.suffix)
+                    else:
+                        digest, label = cached
                 except OSError:
                     continue
-                if not text:
-                    continue
                 candidates += 1
-                digest = hashlib.sha256(text.encode()).digest()
                 if digest in hashes:
                     duplicates += 1
                     continue
                 hashes.add(digest)
-                relative = logical.name.lower()
-                content = text[:8192]
-                label = next((label for label, path_pattern, content_pattern in rules
-                              if re.search(r"(?<![a-z])(?:" + path_pattern + r")(?![a-z])", relative)
-                              or (content_pattern and re.search(content_pattern, content))), "other-" + logical.suffix[1:])
                 counts[label] += 1
                 types[label][logical.suffix] += 1
                 if len(examples[label]) < 3:
                     examples[label].append(str(path.relative_to(root)))
+    script_index.finish(roots, observed, all(isinstance(e, FileNotFoundError) for e in walk_errors))
     print(f"  candidates={candidates} unique={len(hashes)} duplicates={duplicates} pruned_dirs={pruned_dirs} generated_files={skipped_generated} repository_trees={repository_trees}")
     repeated = [(label, n) for label, n in counts.most_common() if n >= 2]
     for label, n in repeated[:limit]:
@@ -511,6 +539,9 @@ def main():
     mode, days, limit, date_filter, session = sys.argv[1:]
     days, limit = int(days), int(limit)
     home = Path.home()
+    if mode == "index-path":
+        print(index_path(home))
+        return 0
     if mode == "roots":
         for root in log_roots(home):
             print(root)
@@ -518,8 +549,10 @@ def main():
     cutoff = time.time() - days * 86400
     roots = log_roots(home)
     if mode == "scripts":
+        index = EventIndex(home)
         print("SCRIPT ARTIFACT FAMILIES")
-        families(roots, cutoff, date_filter, limit)
+        families(roots, cutoff, date_filter, limit, index)
+        index.close()
         return 0
 
     def eligible(event):
@@ -535,6 +568,9 @@ def main():
 
     events = []
     index = EventIndex(home)
+    index.cutoff = cutoff
+    index.session = session
+    index.native_errors_only = mode != "transcript"
     for path, agent in native_paths(home):
         if (
             agent == "codex"
@@ -544,22 +580,22 @@ def main():
             continue
         try:
             events.extend(
-                e for e in index.events(path, agent, native_events) if eligible(e)
+                e for e in index.events(path, agent, native_events, eligible) if eligible(e)
             )
         except OSError:
             continue
-    index.save()
     events = sorted(reconcile(events), key=lambda e: e.timestamp)
     errors = [e for e in events if e.kind == "error"]
     ambiguous = [e for e in errors if e.ambiguous]
     selected = errors[-limit:] if limit else []
     captured_errors = sorted(
-        (e for e in hook_failures(home) if eligible(e)), key=lambda e: e[0]
+        (e for e in hook_failures(home, index, eligible) if eligible(e)), key=lambda e: e[0]
     )
-    signals = [e for e in log_events(roots) if eligible(e) and category(e[5])]
+    signals = [e for e in log_events(roots, index, eligible) if eligible(e) and category(e[5])]
+    index.save()
 
     if mode in ("json", "json-full"):
-        # Record count and text lengths are independent bounds. Sources/index retain full evidence.
+        # Record count and text lengths are independent bounds; sources retain full evidence.
         full_output = mode == "json-full"
         observations = {
             "events": errors,
@@ -595,6 +631,7 @@ def main():
                 ensure_ascii=False,
             )
         )
+        index.close()
         return 0
 
     print(
@@ -610,7 +647,7 @@ def main():
             f"  [{stamp}] {agent} session={sid} {tool}: {compact(cmd, 140)}{uncertainty}"
         )
         print(f"    → {excerpt(output)}")
-    if not selected:
+    if not errors:
         print("  (none found in retained native transcripts)")
     if ambiguous:
         print(
@@ -624,6 +661,8 @@ def main():
         print(
             "\nCAPTURED HOOK FAILURES (separate observations; may overlap native errors)"
         )
+        if not limit:
+            print(f"  observations={len(captured_errors)} shown=0")
         for ts, sid, agent, tool, cmd, output, _ in (
             captured_errors[-limit:] if limit else []
         ):
@@ -640,23 +679,26 @@ def main():
                 print(
                     f"  [{dt.datetime.fromtimestamp(event[0]).isoformat(timespec='seconds')}] session={event[1]} {compact(event[5])}"
                 )
+        index.close()
         return 0 if events or captured_errors else 3
     print("\nHEURISTIC FAILURE SIGNALS")
     counts, examples = collections.Counter(), {}
     for event in signals:
         label = category(event[5])
         counts[label] += 1
-        examples[label] = compact(event[4], 100)
+        if limit:
+            examples[label] = compact(event[4], 100)
     if mode == "classify":
         print(f"cache-scan --classify window={days}d")
         print("CATEGORY             COUNT")
     for label, n in counts.most_common():
-        print(f"  {label:<20} {n:<4} {examples[label]}")
+        print(f"  {label:<20} {n:<4} {examples.get(label, '')}".rstrip())
     if not counts:
         print("  (none)")
     if mode == "audit":
         print("\nSCRIPT ARTIFACT FAMILIES")
-        families(roots, cutoff, date_filter, limit)
+        families(roots, cutoff, date_filter, limit, index)
+    index.close()
     return 0
 
 
