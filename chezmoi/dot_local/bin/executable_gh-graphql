@@ -2,14 +2,14 @@
 # gh-graphql — file-backed `gh api graphql` runner.
 #
 # Usage:
-#   gh-graphql <task-tag> <query-file> [--jq <jq-file>] [-F key=value ...]
+#   gh-graphql <task-tag> <query-file> [--jq <jq-file>] [--no-snapshot] [gh options]
 #
 # Enforces the only sanctioned shape for GraphQL + jq pipelines (see the
 # gh-graphql-jq-pipelines skill): the query lives in a .graphql file and the
 # jq filter (if any) lives in a .jq file, so there is no inline shell-quoting
 # context for braces or nested quotes to rot in. Both inputs are snapshotted
 # under ~/.cache/<agent>/<task-tag>-<timestamp>.{graphql,jq} for later forensics
-# before the call runs.
+# before the call runs. Use --no-snapshot with durable files to read them in place.
 #
 # Examples:
 #   gh-graphql pr2244-threads ./threads.graphql --jq ./threads.jq \
@@ -41,9 +41,11 @@ shift 2
 }
 
 jq_file=""
+snapshot=1
 passthrough=()
 while (($#)); do
 	case $1 in
+	--no-snapshot) snapshot=0 ;;
 	--jq)
 		shift
 		jq_file="${1:?--jq needs a file path}"
@@ -57,23 +59,20 @@ while (($#)); do
 	shift
 done
 
-# Resolve the agent cache dir (claude is the canonical target; copilot is the
-# symlink). Fall back to ~/.cache/claude.
-cache_dir=$HOME/.cache/${AGENT_NAME:-claude}
-[[ -d $cache_dir ]] || cache_dir=$HOME/.cache/claude
-mkdir -p -- $cache_dir
-
-ts=$(date '+%Y%m%d-%H%M%S')
-snap_query=$cache_dir/$task_tag-$ts.graphql
-cp -- $query_file $snap_query
-
-jq_args=()
-snap_jq=""
-if [[ -n $jq_file ]]; then
-	snap_jq=$cache_dir/$task_tag-$ts.jq
-	cp -- $jq_file $snap_jq
-	jq_args=(--jq "$(<$snap_jq)")
+if ((snapshot)); then
+	cache_dir=$HOME/.cache/${AGENT_NAME:-claude}
+	[[ -d $cache_dir ]] || cache_dir=$HOME/.cache/claude
+	mkdir -p -- $cache_dir
+	prefix=$cache_dir/$task_tag-$(date '+%Y%m%d-%H%M%S')
+	cp -- $query_file $prefix.graphql
+	query_file=$prefix.graphql
+	if [[ -n $jq_file ]]; then
+		cp -- $jq_file $prefix.jq
+		jq_file=$prefix.jq
+	fi
 fi
 
-print -ru2 -- "gh-graphql: query=$snap_query${jq_file:+ jq=$snap_jq}"
-exec gh api graphql -F query=@$snap_query "${passthrough[@]}" "${jq_args[@]}"
+jq_args=()
+[[ -z $jq_file ]] || jq_args=(--jq "$(<$jq_file)")
+print -ru2 -- "gh-graphql: query=$query_file${jq_file:+ jq=$jq_file}"
+exec gh api graphql -F query=@$query_file "${passthrough[@]}" "${jq_args[@]}"

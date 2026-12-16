@@ -1,0 +1,22 @@
+#!/usr/bin/env -S zsh -f
+# Run one AWS CLI invocation with a validated Kion session.
+usage() {
+	printf '%s\n' 'Usage: kac-aws [AWS global options] SERVICE OPERATION [arguments...]' \
+		'Loads credentials with kac ensure, then passes the arguments and exit status through to aws.' \
+		'The pager and auto-prompt are disabled. Use --region and --output as with aws.'
+}
+
+case ${1-} in
+-h | --help)
+	usage
+	exit 0
+	;;
+'')
+	usage >&2
+	exit 64
+	;;
+esac
+
+export AWS_PAGER='' AWS_CLI_AUTO_PROMPT=off
+source "${KAC_PATH:-$HOME/.local/bin/kac}" ensure >&2 || exit $?
+exec "${AWS_BIN:-aws}" "$@"

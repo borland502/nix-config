@@ -150,9 +150,8 @@ Lookup order: `~/.cache` first, then `~/.config`. Known locations by service:
   source ~/.local/bin/kac ensure
   ```
 
-  Do this **before** the first `aws` call, not after one fails, and gate on its
-  exit code — for a one-shot, chain both:
-  `zsh -lc 'source ~/.local/bin/kac ensure >/dev/null && aws …'`. On
+  Use `kac-aws` for a single command, for example
+  `kac-aws sts get-caller-identity --query Arn --output text`. On
   `ExpiredTokenException`, re-source `kac` rather than editing
   `~/.aws/credentials`: that file is machine-written and a hand edit is
   overwritten within two hours. Do **not** `cat` the cache files into `export`s
@@ -200,26 +199,31 @@ the nix-config repo.
   `secrets/gkion.toml`). That file is kept deliberately: the `gkion` CLI it is
   named for is no longer installed, but it remains the target configuration.
   It writes temporary credentials only to `~/.cache/kion-aws-cache/`.
+- **`kac-aws [AWS options] SERVICE OPERATION [arguments...]`** — Run one AWS
+  command after `kac ensure` succeeds. Credential diagnostics go to stderr.
+  The caller receives AWS stdout and exit status with the pager and auto-prompt
+  disabled. Pass `--region`, `--query`, and `--output` as usual.
 - **`monitor-gh-run RUN [--job NAME] [--repo OWNER/REPO]`** — Observe a run
   or exact job name without changing runs. Uses `gh-wait-job`; only success
   exits 0, failures/missing jobs exit 1, timeout exits 124. `--timeout` defaults
-  to 2400 seconds; `--interval` to 20. Only explicit `--cancel-duplicates`
+  to 2400 seconds; `--interval` to 20. By default a job failure, timeout or
+  cancellation ends the wait early. Use `--wait-for-completion` to fetch only
+  workflow status and wait for the final conclusion. Only explicit `--cancel-duplicates`
   cancels older active runs and follows the newest workflow/branch run.
 - **`gh-wait-job RUN --job NAME [--repo OWNER/REPO]`** — Passive job waiter;
   succeeds as soon as the named job succeeds, even if other jobs are running.
-  Omit `--job` to wait for the entire run. Deps: `gh`, Python standard library.
+  It accepts the same options as `monitor-gh-run`. Deps: `gh`, Python standard library.
 - **`gh-run-logs <run-id> [--repo owner/name] [--all] [--tail N]`** — Save a
   run's failed-job logs (`--all`: every job) to
   `~/.cache/<agent>/run-<id>-failed.log` and tail the last N lines (default
-  40). Use instead of piping `gh run view --log-failed` to ad-hoc `/tmp` files
-  — the cache path survives for follow-up sessions and is indexed by
-  `cache-scan`. Deps: `gh`.
-- **`gh-graphql <task-tag> <query-file> [--jq <jq-file>] [-F k=v ...]`** —
+  40). Use `--tail 0` to emit only the saved path on stdout. The cache path
+  survives for follow-up sessions and is indexed by `cache-scan`. Deps: `gh`.
+- **`gh-graphql <task-tag> <query-file> [--jq <jq-file>] [--no-snapshot] [-F k=v ...]`** —
   File-backed `gh api graphql` runner. Snapshots the query (and optional jq
   filter) to `~/.cache/<agent>/<task-tag>-<timestamp>.{graphql,jq}`, then calls
   `gh api graphql -F query=@<file>` with the snapshotted filter, passing through
-  any extra `-F`/`-f`/`--paginate` args. Enforces the only sanctioned shape for
-  GraphQL + jq pipelines — no inline brace/quote rot. See the
+  any extra `-F`/`-f`/`--paginate` args. Pass `--no-snapshot` to use durable
+  inputs directly, as `gh-pr-threads` does for its packaged queries. See the
   gh-graphql-jq-pipelines skill. Deps: `gh`.
 - **`gh-pr-threads PR [--repo OWNER/REPO] [--author LOGIN] [--all] [--json] [--context]`**
   — List unresolved PR review threads using checked-in GraphQL resources and
@@ -285,7 +289,8 @@ the nix-config repo.
   `--classify` aggregates failure categories (with example commands) across
   the window for trend triage. `--audit` defaults to 30 days and separates
   actual native tool errors, heuristic signals, and recursive script-artifact
-  families. A bare `--session ID` searches retained history. Other flags:
+  families. Use `--scripts` for the 30-day script inventory alone. A bare
+  `--session ID` searches retained history. Other flags:
   `--days N` (default 2; 21 with `--classify`), `--date YYYY-MM-DD`, `--limit N`.
   De-duplicates the `~/.cache/claude` symlink. Prefer this over hand-rolled
   `rg` sweeps of the log dir.

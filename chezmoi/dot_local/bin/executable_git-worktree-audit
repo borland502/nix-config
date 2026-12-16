@@ -5,11 +5,12 @@ setopt err_exit no_unset pipe_fail
 
 usage() {
 	print -r -- 'Usage: git-worktree-audit [REPO] [--base REF ...]'
+	print -r -- 'Defaults to the current repository and HEAD. Repeat --base to check additional refs.'
 }
 
 repo=.
 bases=()
-if (($# > 0)) && [[ $1 != --* ]]; then
+if (($# > 0)) && [[ $1 != --* && $1 != -h ]]; then
 	repo=$1
 	shift
 fi

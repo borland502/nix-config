@@ -32,7 +32,7 @@ assert_contains "$out" 'log line 2'
 
 out=$(run 42 --repo owner/name --all --tail 0)
 assert_eq "$(tail -n 1 $tmp/trace)" 'run view 42 --repo owner/name --log'
-assert_not_contains "$out" 'last'
+assert_eq "$out" "$tmp/home/.cache/test/run-42-full.log"
 
 # usage() reads the script's own header, so it must not use $0 inside the function.
 assert_contains "$(run --help)" 'Usage: gh-run-logs <run-id>'
@@ -46,6 +46,14 @@ cat >$tmp/bin/gh <<'SH'
 #!/bin/sh
 printf '%s|GH_REPO=%s\n' "$*" "${GH_REPO-}" >>"$TRACE_FILE"
 case "$*" in
+"run view 12 --log-failed")
+	if [ ! -f "$HOME/interrupted" ]; then
+		touch "$HOME/interrupted"
+		echo 'failed to get run log: stream error: stream ID 1; CANCEL; received from peer' >&2
+		exit 1
+	fi
+	echo 'complete log after retry' ;;
+"run view 13 --log-failed") echo 'permission denied' >&2; exit 1 ;;
 "api repos/{owner}/{repo}/check-runs/202/annotations "*) echo 'failure: The job was not acquired by Runner of type hosted' ;;
 "api repos/{owner}/{repo}/check-runs/"*) : ;;
 "run view 7 "*"--json jobs"*) printf '101\tfailure\tBuild\n' ;;
@@ -66,6 +74,12 @@ esac
 SH
 chmod +x $tmp/bin/gh
 esc=$'\e'
+
+out=$(run 12 --tail 0)
+assert_eq "$(cat "$out")" 'complete log after retry'
+assert_eq "$(rg -c 'run view 12 --log-failed' $tmp/trace)" 2
+if run 13 --tail 0 >/dev/null 2>&1; then fail 'access error returned success'; fi
+assert_eq "$(rg -c 'run view 13 --log-failed' $tmp/trace)" 1
 
 out=$(run 7 --repo owner/name --tail 5 2>&1)
 assert_contains "$out" 'still in progress: saved 1 of 1 finished job(s) only'

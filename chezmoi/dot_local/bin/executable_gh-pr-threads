@@ -23,12 +23,13 @@ from agent_tools.process import ProcessError, run_json
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('pr')
-    parser.add_argument('--repo')
+    parser.add_argument('pr', help='pull request number, URL or branch')
+    parser.add_argument('--repo', metavar='OWNER/REPO', help='repository for a PR number or branch')
     parser.add_argument('--author', help='filter threads by opening comment author')
     parser.add_argument('--all', action='store_true', help='include resolved threads')
-    parser.add_argument('--json', action='store_true')
-    parser.add_argument('--context', action='store_true', help='include all replies, PR comments and reviews')
+    parser.add_argument('--json', action='store_true', help='print matching threads as a JSON array')
+    parser.add_argument('--context', action='store_true',
+                        help='print a JSON object with matching threads and replies, plus all PR comments and reviews')
     args = parser.parse_args()
     try:
         repo, number = args.repo, args.pr
@@ -53,7 +54,7 @@ def main():
             document = data_dir / resource
             if not document.is_file():
                 raise ValueError(f'query resource missing: {document}')
-            command = ['gh-graphql', f'pr-{number}-{document.stem}', str(document)]
+            command = ['gh-graphql', f'pr-{number}-{document.stem}', str(document), '--no-snapshot']
             for key, value in variables.items():
                 command.extend(['-F', f'{key}={value}'])
             response = run_json(command, timeout=None)

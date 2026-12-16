@@ -36,6 +36,9 @@ run() {
 	TRACE_FILE=$tmp/trace KAC_PATH=$tmp/kac AWS_BIN=$tmp/bin/aws PATH=$test_path NO_CHILD=${NO_CHILD-} aws-stack-triage "$@"
 }
 
+assert_contains "$(run --help)" 'Usage: aws-stack-triage'
+[[ ! -e $tmp/trace ]] || fail 'help loaded credentials or called AWS'
+
 output=$(run sample-stack --region us-test-1)
 assert_contains "$output" 'ROLLBACK_COMPLETE'
 assert_contains "$output" 'child-stack'

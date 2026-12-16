@@ -32,5 +32,13 @@ run probe $tmp/q.graphql --jq $tmp/f.jq -F owner=o 2>/dev/null
 last=$(tail -n 1 $tmp/trace)
 assert_contains "$last" '-F owner=o --jq .data.viewer.login'
 
+# A packaged query and filter can run where the cache cannot be created.
+mkdir $tmp/readonly-home
+touch $tmp/readonly-home/.cache
+HOME=$tmp/readonly-home TRACE_FILE=$tmp/trace PATH=$test_path gh-graphql probe "$tmp/q.graphql" --no-snapshot --jq "$tmp/f.jq" -f 'name=two words'
+last=$(tail -n 1 $tmp/trace)
+assert_contains "$last" "query=@$tmp/q.graphql -f name=two words --jq .data.viewer.login"
+assert_not_contains "$last" '--no-snapshot'
+
 assert_contains "$(run --help 2>&1)" 'gh-graphql <task-tag> <query-file>'
 print -r -- 'gh-graphql: ok'

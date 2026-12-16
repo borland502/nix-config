@@ -129,7 +129,20 @@ list_jobs_failed() {
 	exit 1
 }
 
-if ! GH_PAGER=cat NO_COLOR=1 gh run view $run_id $repo_args $log_flag >$out 2>&1; then
+fetch_run_log() {
+	local attempt
+	for attempt in 1 2; do
+		if GH_PAGER=cat NO_COLOR=1 gh run view $run_id $repo_args $log_flag >$out 2>&1; then
+			return 0
+		fi
+		if ((attempt == 2)) || ! rg -q 'failed to get run log: stream error: stream ID [0-9]+; CANCEL; received from peer' $out; then
+			return 1
+		fi
+		print -ru2 -- "run $run_id: peer interrupted the log download, retrying once"
+	done
+}
+
+if ! fetch_run_log; then
 	if rg -qi 'still in progress' $out 2>/dev/null; then
 		result=$(save_job_logs) || list_jobs_failed
 		read -r saved found <<<$result
@@ -171,8 +184,10 @@ elif [[ $mode == failed && ! -s $out ]]; then
 	print -ru2 -- "run $run_id: no failed steps; saved $saved non-passing job(s) (e.g. cancelled or timed out)"
 fi
 
-printf 'saved: %s (%s lines)\n' $out "$(wc -l <$out | tr -d ' ')"
-if ((tail_n > 0)); then
-	printf -- '--- last %d lines ---\n' $tail_n
-	tail -n $tail_n $out
+if ((tail_n == 0)); then
+	print -r -- $out
+	exit 0
 fi
+printf 'saved: %s (%s lines)\n' $out "$(wc -l <$out | tr -d ' ')"
+printf -- '--- last %d lines ---\n' $tail_n
+tail -n $tail_n $out

@@ -39,7 +39,7 @@ set -euo pipefail
 usage() {
 	cat <<'EOF'
 Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
-                  [--json|--evidence] [-t|--transcript] [--diffs] [--classify] [--audit] [-v|--verbose]
+                  [--json|--evidence] [-t|--transcript] [--diffs] [--classify] [--audit|--scripts] [-v|--verbose]
 
   --days N         Look back N days by file mtime (default: 2; 21 with
                    --classify)
@@ -60,6 +60,9 @@ Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
                    counts + example commands (needs python3)
       --audit      Consolidate actual tool errors, heuristic failure signals,
                    and recurring script artifacts (default window: 30 days)
+      --scripts    List recurring script families and sample paths only.
+                   Skips logs and transcripts. Use --days (default: 30),
+                   --date, or --limit to narrow the inventory.
       --json       Machine evidence with source lines; output/command capped at 2000 chars
       --evidence   Alias for --json; --limit caps each native/hook/heuristic array
                    to its newest N records (0 emits none); totals/omitted counts remain
@@ -95,6 +98,7 @@ transcript=0
 diffs=0
 classify=0
 audit=0
+scripts=0
 json=0
 full_output=0
 
@@ -151,6 +155,9 @@ while [[ $# -gt 0 ]]; do
 	--audit)
 		audit=1
 		;;
+	--scripts)
+		scripts=1
+		;;
 	-h | --help)
 		usage
 		exit 0
@@ -164,7 +171,11 @@ while [[ $# -gt 0 ]]; do
 	shift
 done
 
-if ((audit)) && ((days_set == 0)); then days=30; fi
+if ((scripts)) && { ((audit || json || classify || transcript || verbose || full_output)) || [[ -n $session ]]; }; then
+	echo '--scripts accepts only --days, --date and --limit' >&2
+	exit 1
+fi
+if ((audit || scripts)) && ((days_set == 0)); then days=30; fi
 # A focused session id is an explicit retained-history lookup, not a recent-log
 # query. A century-wide mtime window effectively removes the normal 2-day cap.
 if [[ -n "$session" ]] && ((days_set == 0)); then days=36500; fi
@@ -201,7 +212,9 @@ py="$(find_python)" || {
 
 # Use the same configured roots as native, classify and audit scanning.
 scan_lib="$(cd -- "$(dirname -- "$0")/../lib" && pwd)/cache_scan.py"
-mapfile -t roots < <("$py" "$scan_lib" roots "$days" "$limit" "$date_filter" "$session")
+if ((scripts)); then
+	exec "$py" "$scan_lib" scripts "$days" "$limit" "$date_filter" "$session"
+fi
 if ((full_output)) && ((json == 0)); then
 	echo "--full-output requires --json or --evidence" >&2
 	exit 1
@@ -218,6 +231,7 @@ fi
 if ((audit)); then
 	exec "$py" "$scan_lib" audit "$days" "$limit" "$date_filter" "$session"
 fi
+mapfile -t roots < <("$py" "$scan_lib" roots "$days" "$limit" "$date_filter" "$session")
 native_found=0
 native_mode=summary
 if ((transcript)) || [[ -n "$session" ]]; then native_mode=transcript; fi

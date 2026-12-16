@@ -32,18 +32,28 @@ def seconds(value):
 
 
 def main():
-    parser = Parser(description=__doc__)
-    parser.add_argument("run", type=seconds)
-    parser.add_argument("--job", help="exact job name; omit to wait for the entire run")
+    parser = Parser(description=__doc__, epilog=(
+        "By default a failed, timed-out or cancelled job ends the wait early. "
+        "Exit codes: 0 success, 1 failure, 64 invalid arguments, 124 timeout."))
+    parser.add_argument("run", type=seconds, help="numeric run ID")
+    target = parser.add_mutually_exclusive_group()
+    target.add_argument("--job", help="stop when the job with this exact name finishes")
+    target.add_argument("--wait-for-completion", action="store_true",
+                        help="poll only the workflow status and exit with its final conclusion")
     parser.add_argument("--repo", help="OWNER/REPO (otherwise gh's current repository)")
-    parser.add_argument("--timeout", type=seconds, default=2400)
-    parser.add_argument("--interval", type=seconds, default=20)
+    parser.add_argument("--timeout", type=seconds, default=2400, help="overall wait in seconds (default: 2400)")
+    parser.add_argument("--interval", type=seconds, default=20, help="seconds between polls (default: 20)")
     parser.add_argument("--cancel-duplicates", action="store_true",
                         help="cancel older runs of this workflow/branch and follow the newest")
     args = parser.parse_args()
     if not args.run or args.interval == 0 or args.job == "":
         parser.error("run and interval must be positive; job must not be empty")
     repo = ["--repo", args.repo] if args.repo else []
+    fields = ["status", "conclusion"]
+    if not args.wait_for_completion:
+        fields.append("jobs")
+    if args.cancel_duplicates:
+        fields.extend(["headBranch", "workflowName"])
     deadline = time.monotonic() + args.timeout
 
     def gh(*command):
@@ -58,9 +68,11 @@ def main():
     previous = None
     try:
         while True:
-            snapshot = gh("run", "view", str(args.run), "--json",
-                          "status,conclusion,jobs,headBranch,workflowName")
-            if not isinstance(snapshot, dict) or not isinstance(snapshot.get("jobs"), list):
+            snapshot = gh("run", "view", str(args.run), "--json", ",".join(fields))
+            if not isinstance(snapshot, dict):
+                raise RuntimeError("gh returned an invalid run snapshot")
+            run_jobs = [] if args.wait_for_completion else snapshot.get("jobs")
+            if not isinstance(run_jobs, list):
                 raise RuntimeError("gh returned an invalid run snapshot")
             if args.cancel_duplicates and snapshot["status"] != "completed":
                 branch, workflow = snapshot.get("headBranch"), snapshot.get("workflowName")
@@ -79,7 +91,7 @@ def main():
                     if time.monotonic() >= deadline:
                         return 124
                     continue
-            jobs = [j for j in snapshot["jobs"] if not args.job or j.get("name") == args.job]
+            jobs = [j for j in run_jobs if not args.job or j.get("name") == args.job]
             state = [(j.get("name"), j.get("status"), j.get("conclusion")) for j in jobs]
             signature = (snapshot["status"], snapshot.get("conclusion"), state)
             if signature != previous:
