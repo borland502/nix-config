@@ -33,6 +33,8 @@ elif sys.argv[1:3] == ['run', 'cancel']:
     print('Cancellation requested')
 elif sys.argv[3] == '124':
     print('{"status":"completed","conclusion":"success","jobs":[]}')
+elif 'FINAL_SNAPSHOT' in os.environ and Path(os.environ['TRACE']).read_text().count('run view') > 1:
+    print(os.environ['FINAL_SNAPSHOT'])
 else:
     print(os.environ['SNAPSHOT'])
 ''')
@@ -96,6 +98,17 @@ else:
         trace = (self.base / 'trace').read_text()
         self.assertNotIn('run cancel', trace)
         self.assertNotIn('run list', trace)
+
+    def test_monitor_waits_for_final_conclusion_on_request(self):
+        early = {'status': 'in_progress', 'jobs': [
+            {'name': 'Build', 'status': 'completed', 'conclusion': 'failure'}]}
+        self.env['FINAL_SNAPSHOT'] = json.dumps({'status': 'completed', 'conclusion': 'failure'})
+        result = self.run_wait(early, '--wait-for-completion', '--interval', '1', monitor=True)
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn('Run 123: completed failure', result.stdout)
+        trace = (self.base / 'trace').read_text()
+        self.assertEqual(trace.count('run view'), 2)
+        self.assertNotIn('jobs', trace)
 
     def test_monitor_cancels_only_with_explicit_flag(self):
         result = self.run_wait({'status': 'in_progress', 'conclusion': '',

@@ -4,6 +4,7 @@
 // settings stay in .markdownlint.json.
 {
   "ignores": [
+    "**/.direnv/**",
     "**/node_modules/**",
     "**/.venv/**",
     "result",

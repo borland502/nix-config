@@ -46,6 +46,12 @@ LOG
 touch -t 202608011000 $tmp/home/.cache/copilot/session_retained-session.log
 
 helper=$repo_root/chezmoi/dot_local/bin/executable_cache-scan
+scripts=$($helper --scripts --days 30 --limit 1)
+assert_contains "$scripts" 'github-review'
+assert_contains "$scripts" '2026-09-01-pr-review/threads.graphql'
+assert_not_contains "$scripts" 'TOOL ERRORS'
+[[ ! -e $XDG_CACHE_HOME/agent-scan-index ]] || fail 'script inventory touched the transcript index'
+
 audit=$($helper --audit --days 30 --limit 1)
 assert_contains "$audit" 'ACTUAL TOOL ERRORS'
 assert_contains "$audit" 'HEURISTIC FAILURE SIGNALS'

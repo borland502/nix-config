@@ -19,6 +19,7 @@ sensitive source. Redact excerpts and never paste whole sessions by default.
 | Investigate a failing tool | `cache-scan --session ID --transcript` |
 | Exact prior edits | `cache-scan --session ID --diffs` |
 | Recurring patterns | `cache-scan --classify --days N` |
+| Repeated script artifacts | `cache-scan --scripts --days N` |
 | Remedy design across sessions | `cache-scan --audit --days N` |
 
 Use `--limit N` to bound excerpts; `--verbose` adds a timeline only when needed.

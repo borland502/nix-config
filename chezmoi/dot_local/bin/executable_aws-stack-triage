@@ -6,12 +6,17 @@ setopt err_exit no_unset pipe_fail
 
 usage() {
 	print -r -- 'Usage: aws-stack-triage STACK [--region REGION] [--summary] [--nested] [--failures] [--resources] [--all]'
+	print -r -- 'Defaults to summary, nested stacks and failures. Combine flags to select sections.'
 }
 
 (($#)) || {
 	usage >&2
 	exit 64
 }
+if [[ $1 == -h || $1 == --help ]]; then
+	usage
+	exit 0
+fi
 stack=$1
 shift
 region=""

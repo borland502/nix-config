@@ -497,7 +497,7 @@ def families(roots, cutoff, date_filter, limit):
                 counts[label] += 1
                 types[label][logical.suffix] += 1
                 if len(examples[label]) < 3:
-                    examples[label].append(name)
+                    examples[label].append(str(path.relative_to(root)))
     print(f"  candidates={candidates} unique={len(hashes)} duplicates={duplicates} pruned_dirs={pruned_dirs} generated_files={skipped_generated} repository_trees={repository_trees}")
     repeated = [(label, n) for label, n in counts.most_common() if n >= 2]
     for label, n in repeated[:limit]:
@@ -517,6 +517,10 @@ def main():
         return 0
     cutoff = time.time() - days * 86400
     roots = log_roots(home)
+    if mode == "scripts":
+        print("SCRIPT ARTIFACT FAMILIES")
+        families(roots, cutoff, date_filter, limit)
+        return 0
 
     def eligible(event):
         ts, sid = event[:2]

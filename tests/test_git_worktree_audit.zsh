@@ -25,6 +25,8 @@ git -C $tmp/active commit -qm active
 
 audit() { PATH=$test_path $repo_root/chezmoi/dot_local/bin/executable_git-worktree-audit "$@"; }
 
+assert_contains "$(audit -h)" 'Usage: git-worktree-audit'
+
 output=$(audit $tmp/repo --base main)
 assert_contains "$output" $tmp/merged
 assert_contains "$output" 'merged'

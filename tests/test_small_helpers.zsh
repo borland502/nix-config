@@ -39,6 +39,25 @@ install_helper() { install -m 0755 $src/executable_$1 $tmp/bin/$1; }
 mkdir -p $tmp/bin
 : >$tmp/trace
 
+# A one-shot AWS call must preserve argument boundaries, machine output and status.
+install_helper kac-aws
+p=$(stubdir aws)
+print -r -- '[[ $1 == ensure ]] || return 64
+echo ensuring
+export AWS_SESSION_TOKEN=fixture
+return "${FIX_KAC_RC:-0}"' >$tmp/kac
+stub $p aws 'printf "%s\n" "$AWS_SESSION_TOKEN" "$#" "$2" "$AWS_PAGER" "$AWS_CLI_AUTO_PROMPT" >"$TRACE_FILE"; echo result; exit 42'
+rc=0
+out=$(PATH=$p KAC_PATH=$tmp/kac TRACE_FILE=$tmp/trace $tmp/bin/kac-aws example 'two words' 2>$tmp/err) || rc=$?
+assert_eq $rc 42
+assert_eq "$out" result
+assert_file_contains $tmp/err ensuring
+assert_eq "$(cat $tmp/trace)" $'fixture\n2\ntwo words\n\noff'
+: >$tmp/trace
+FIX_KAC_RC=9 KAC_PATH=$tmp/kac run $p $tmp/bin/kac-aws example
+assert_eq $rc 9
+[[ ! -s $tmp/trace ]] || fail 'aws ran after credential failure'
+
 # --- monitor-gh-run: execs the sibling gh-wait-job with the same arguments ---
 mkdir -p $tmp/mon
 install -m 0755 $src/executable_monitor-gh-run $tmp/mon/monitor-gh-run
