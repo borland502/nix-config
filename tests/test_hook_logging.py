@@ -68,7 +68,7 @@ after=$(set +o; trap -p; pwd; umask)
                 shutil.copy(script(name), exe)
                 result = subprocess.run(
                     ["bash", str(exe)], input="{}", text=True,
-                    capture_output=True, env=env,
+                    capture_output=True, env=env, check=False,
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertNotIn("No such file", result.stderr)

@@ -760,5 +760,5 @@ class InstalledLayoutTests(unittest.TestCase):
             env = dict(os.environ, HOME=str(Path(temp, "home")))
             env.pop("AGENT_TOOLS_LIB", None)
             result = subprocess.run([sys.executable, str(exe), "--help"], env=env,
-                                    text=True, capture_output=True)
+                                    text=True, capture_output=True, check=False)
             self.assertEqual(result.returncode, 0, result.stderr)
