@@ -756,7 +756,7 @@ in {
                   hooks = [
                     {
                       type = "command";
-                      command = ''AGENT_NAME=codex exec bash "$HOME/.local/bin/ai-tools/log-bash.sh"'';
+                      command = ''AGENT_NAME=codex exec bash "$HOME/.local/bin/log-bash.sh"'';
                     }
                   ];
                 }
@@ -768,7 +768,7 @@ in {
                   hooks = [
                     {
                       type = "command";
-                      command = ''AGENT_NAME=codex exec bash "$HOME/.local/bin/ai-tools/log-skill.sh"'';
+                      command = ''AGENT_NAME=codex exec bash "$HOME/.local/bin/log-skill.sh"'';
                     }
                   ];
                 }

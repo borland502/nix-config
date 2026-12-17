@@ -27,12 +27,12 @@
         then ""
         else "exec "
       )
-      + ''bash "$HOME/.local/bin/ai-tools/${entry.script}"'';
+      + ''bash "$HOME/.local/bin/${entry.script}"'';
     timeoutSec = entry.timeout;
   };
   editor = entry: {
     type = "command";
-    command = ''bash "${xdgBinHome}/ai-tools/${entry.script}"'';
+    command = ''bash "${xdgBinHome}/${entry.script}"'';
     env.AGENT_NAME = "copilot";
     inherit (entry) timeout;
   };

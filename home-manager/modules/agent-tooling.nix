@@ -47,7 +47,6 @@
     ++ map (p: "${homeDirectory}/${p}") (copilotInstructionPaths ++ copilotInstructionDirPaths);
   agentToolsLibraries = import ../lib/agent-tools-libraries.nix {inherit lib;};
   agentToolsLib = agentToolsLibraries.python;
-  shellToolsLib = agentToolsLibraries.shell;
   # Timer PATH for the nightly cache-scan index refresh. The login-shell PATH is
   # unavailable to launchd/systemd, and without zstdcat the scan silently skips
   # every zstd-archived log yet still exits 0.
@@ -58,41 +57,6 @@
     XDG_CONFIG_HOME = xdgConfigHome;
     PATH = cacheScanPath;
   };
-  shellToolsNames = ["compress-old-cache" "log-bash.sh" "log-instructions.sh" "log-skill.sh" "log-thinking.sh"];
-  shellToolsWrapper = n:
-    pkgs.writeShellScript n ''
-      export AGENT_TOOLS_SHELL_LIB="''${AGENT_TOOLS_SHELL_LIB:-${shellToolsLib}}"
-      exec ${pkgs.bash}/bin/bash ${../../ai-tools/scripts + "/${n}"} "$@"
-    '';
-  # Python entry point preserves timer/hook invocations through python3 while
-  # giving the store-copied collector the same explicit library root as ops-agent.
-  agentCacheCapture = pkgs.writeText "agent-cache-capture" ''
-    #!/usr/bin/env python3
-    import os
-    import runpy
-    if not os.environ.get("AGENT_TOOLS_LIB"):
-        os.environ["AGENT_TOOLS_LIB"] = "${agentToolsLib}"
-    runpy.run_path("${../../ai-tools/scripts/agent-cache-capture}", run_name="__main__")
-  '';
-  # Automation scripts (hook loggers, cache compaction, MCP wrapper) deployed to
-  # ~/.local/bin/ai-tools/ from the top-level ai-tools/scripts/ source. Listed
-  # explicitly so ops-agent.py (consumed by the writeShellScriptBin above, not a
-  # standalone bin) is excluded. executable = true because the bit is forced here
-  # rather than relying on the repo file mode.
-  aiToolsScriptNames = [
-    "agent-cache-capture"
-    "aws-mcp-server"
-    "bash-habits-hint"
-    "claude-cache-stats"
-    "compress-old-cache"
-    "format-on-edit"
-    "log-bash.sh"
-    "log-instructions.sh"
-    "log-skill.sh"
-    "log-thinking.sh"
-    "sweep-agent-assets"
-    "install-project-skill"
-  ];
 in {
   xdg = {
     # Generic project templates are data assets, never global skill discovery.
@@ -110,35 +74,11 @@ in {
         source = claude;
         force = true;
       };
-      # Global commit-msg hook: strips Co-authored-by trailers naming Copilot or
-      # Claude, the "Generated with Claude Code" line, and Claude-Session
-      # trailers, from every locally-made commit. Activated by
-      # programs.git.settings.core.hooksPath below. Lives here rather than in a
-      # project's .githooks/ because some repos cannot take a committed hook.
-      # Human co-authors and prose merely mentioning either tool are preserved.
-      #
-      # A repo that sets its own core.hooksPath shadows this copy entirely --
-      # including THIS one, which does so via `task hooks:install`. Its
-      # .githooks/commit-msg is therefore a shim that delegates back to the same
-      # script, so the stripper still runs here.
-      "git/hooks/commit-msg" = {
-        source = ../../ai-tools/git-hooks/commit-msg;
-        executable = true;
-      };
-      # Global post-checkout hook: after `git worktree add` or a branch switch,
-      # direnv-allow-worktree approves the linked worktree's .envrc only when it
-      # is byte-identical to the main checkout's approved copy and the default
-      # branch's committed copy. Never blocks a checkout. Shadowed the same way
-      # as commit-msg; this repo's .githooks/post-checkout delegates back here.
-      "git/hooks/post-checkout" = {
-        source = ../../ai-tools/git-hooks/post-checkout;
-        executable = true;
-      };
-      # Automation scripts not meant for manual invocation live under
-      # ~/.local/bin/ai-tools/ (deployed by home-manager from the top-level
-      # ai-tools/scripts/ source — see home.file below); only the Copilot hook
-      # manifest is generated here. The Claude hook is injected into
-      # settings.json by the ensureClaudeHook activation below.
+      # The global commit-msg and post-checkout hooks (core.hooksPath below)
+      # are chezmoi files under chezmoi/dot_config/git/hooks.
+      # Hook scripts are ordinary ~/.local/bin helpers deployed by chezmoi;
+      # only the Copilot hook manifest is generated here. The Claude hook is
+      # injected into settings.json by the ensureClaudeHook activation below.
       # Wires Copilot cache/logging hooks. log-bash.sh logs command+output;
       # log-thinking.sh flushes reasoning (data.reasoningText) from the
       # session events.jsonl. postToolUse is the trigger for both — reasoning is
@@ -448,26 +388,7 @@ in {
           source = claude;
           force = true;
         };
-      }
-      // (
-        # Deploy the ai-tools automation scripts to ~/.local/bin/ai-tools/ (the
-        # path the Claude/Copilot hooks and the compress-old-cache launchd timer
-        # invoke). Replaces the former chezmoi deployment now that the source
-        # lives in the top-level ai-tools/scripts/ directory.
-        builtins.listToAttrs (map (n: {
-            name = "${xdgBinHome}/ai-tools/${n}";
-            value = {
-              source =
-                if n == "agent-cache-capture"
-                then agentCacheCapture
-                else if builtins.elem n shellToolsNames
-                then shellToolsWrapper n
-                else ../../ai-tools/scripts + "/${n}";
-              executable = true;
-            };
-          })
-          aiToolsScriptNames)
-      );
+      };
   };
 
   # Time-based compression of old agent cache files, independent of agent
@@ -481,7 +402,7 @@ in {
     agent-cache-capture = lib.mkIf pkgs.stdenv.isDarwin {
       enable = true;
       config = {
-        ProgramArguments = ["${pkgs.python3}/bin/python3" "${xdgBinHome}/ai-tools/agent-cache-capture" "--reconcile"];
+        ProgramArguments = ["${pkgs.python3}/bin/python3" "${xdgBinHome}/agent-cache-capture" "--reconcile"];
         EnvironmentVariables = {
           HOME = homeDirectory;
           XDG_CACHE_HOME = xdgCacheHome;
@@ -498,7 +419,8 @@ in {
     compress-old-cache = lib.mkIf pkgs.stdenv.isDarwin {
       enable = true;
       config = {
-        ProgramArguments = ["${xdgBinHome}/ai-tools/compress-old-cache"];
+        # Pin bash: launchd's PATH would otherwise resolve /bin/bash 3.2.
+        ProgramArguments = ["${pkgs.bash}/bin/bash" "${xdgBinHome}/compress-old-cache"];
         EnvironmentVariables.AGENT_NAME = "copilot";
         StartCalendarInterval = [
           {
@@ -539,11 +461,11 @@ in {
       agent-cache-capture = {
         Unit = {
           Description = "Mirror native agent transcripts and artifacts into the cache";
-          ConditionFileIsExecutable = "${xdgBinHome}/ai-tools/agent-cache-capture";
+          ConditionFileIsExecutable = "${xdgBinHome}/agent-cache-capture";
         };
         Service = {
           Type = "oneshot";
-          ExecStart = "${pkgs.python3}/bin/python3 ${xdgBinHome}/ai-tools/agent-cache-capture --reconcile";
+          ExecStart = "${pkgs.python3}/bin/python3 ${xdgBinHome}/agent-cache-capture --reconcile";
           Environment = ["HOME=${homeDirectory}" "XDG_CACHE_HOME=${xdgCacheHome}" "XDG_CONFIG_HOME=${xdgConfigHome}"];
           StandardOutput = "append:${xdgCacheHome}/copilot/agent-capture-timer.log";
           StandardError = "append:${xdgCacheHome}/copilot/agent-capture-timer.log";
@@ -555,16 +477,16 @@ in {
           Description = "Compress old agent cache files with zstd";
           # ExecStart is a $HOME path, not a store path, so systemd has no
           # dependency on the thing it runs and would just fail if it were
-          # missing. Home Manager's own linkGeneration deploys this one, so it is
+          # missing. chezmoi apply runs before activation and deploys it, so it is
           # normally present — but the unit should still stand down cleanly rather
           # than log a failure on a host mid-provision. Same guard, same reason as
           # modules/gdrive-sync.nix.
-          ConditionFileIsExecutable = "${xdgBinHome}/ai-tools/compress-old-cache";
+          ConditionFileIsExecutable = "${xdgBinHome}/compress-old-cache";
         };
         Service = {
           Type = "oneshot";
           Environment = "AGENT_NAME=copilot";
-          ExecStart = "${xdgBinHome}/ai-tools/compress-old-cache";
+          ExecStart = "${pkgs.bash}/bin/bash ${xdgBinHome}/compress-old-cache";
         };
       };
       # Same job as launchd.agents.cache-scan-index above.

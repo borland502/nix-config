@@ -4,91 +4,91 @@
     "sessionStart": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event sessionStart || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event sessionStart || :",
         "timeoutSec": 3
       }
     ],
     "sessionEnd": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event sessionEnd || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event sessionEnd || :",
         "timeoutSec": 3
       }
     ],
     "userPromptSubmitted": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event userPromptSubmitted || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event userPromptSubmitted || :",
         "timeoutSec": 3
       }
     ],
     "preToolUse": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event preToolUse || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event preToolUse || :",
         "timeoutSec": 3
       }
     ],
     "postToolUse": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event postToolUse || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event postToolUse || :",
         "timeoutSec": 3
       }
     ],
     "postToolUseFailure": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event postToolUseFailure || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event postToolUseFailure || :",
         "timeoutSec": 3
       }
     ],
     "permissionRequest": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event permissionRequest || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event permissionRequest || :",
         "timeoutSec": 3
       }
     ],
     "subagentStart": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event subagentStart || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event subagentStart || :",
         "timeoutSec": 3
       }
     ],
     "subagentStop": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event subagentStop || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event subagentStop || :",
         "timeoutSec": 3
       }
     ],
     "agentStop": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event agentStop || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event agentStop || :",
         "timeoutSec": 3
       }
     ],
     "preCompact": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event preCompact || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event preCompact || :",
         "timeoutSec": 3
       }
     ],
     "errorOccurred": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event errorOccurred || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event errorOccurred || :",
         "timeoutSec": 3
       }
     ],
     "notification": [
       {
         "type": "command",
-        "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent copilot --event notification || :",
+        "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent copilot --event notification || :",
         "timeoutSec": 3
       }
     ]

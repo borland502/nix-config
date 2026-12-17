@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 HELPER = ROOT / "chezmoi/dot_local/bin/executable_direnv-allow-worktree"
 HOOK_FILES = (
     ".githooks/post-checkout",
-    "ai-tools/git-hooks/post-checkout",
+    "chezmoi/dot_config/git/hooks/executable_post-checkout",
     "chezmoi/dot_local/bin/executable_direnv-allow-worktree",
 )
 ENVRC = "export FIXTURE=1\n"

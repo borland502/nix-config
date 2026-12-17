@@ -8,7 +8,11 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / "chezmoi/dot_local/lib/shell"
-SCRIPTS = ROOT / "ai-tools/scripts"
+BIN = ROOT / "chezmoi/dot_local/bin"
+
+
+def script(name):
+    return BIN / f"executable_{name}"
 
 
 class Hooks(unittest.TestCase):
@@ -25,7 +29,7 @@ class Hooks(unittest.TestCase):
 
     def run_hook(self, name, payload):
         return subprocess.run(
-            ["bash", str(SCRIPTS / name)],
+            ["bash", str(script(name))],
             input=json.dumps(payload),
             text=True,
             capture_output=True,
@@ -61,7 +65,7 @@ after=$(set +o; trap -p; pwd; umask)
         for name in names:
             with self.subTest(name):
                 exe = local / "bin" / name
-                shutil.copy(SCRIPTS / name, exe)
+                shutil.copy(script(name), exe)
                 result = subprocess.run(
                     ["bash", str(exe)], input="{}", text=True,
                     capture_output=True, env=env,
@@ -200,7 +204,7 @@ after=$(set +o; trap -p; pwd; umask)
     def test_relocated_hook_and_installed_bin_layout(self):
         relocated = Path(self.home.name, "store/script")
         relocated.parent.mkdir()
-        shutil.copy(SCRIPTS / "log-bash.sh", relocated)
+        shutil.copy(script("log-bash.sh"), relocated)
         subprocess.run(
             ["bash", str(relocated)],
             input=json.dumps({"tool_name": "Bash", "session_id": "s"}),
@@ -332,7 +336,7 @@ after=$(set +o; trap -p; pwd; umask)
             self.env, CACHE_DIR=str(cache), COMPRESS_OLD_CACHE_MIN_INTERVAL_SEC="0"
         )
         subprocess.run(
-            ["bash", str(SCRIPTS / "compress-old-cache")],
+            ["bash", str(script("compress-old-cache"))],
             env=env,
             capture_output=True,
             text=True,

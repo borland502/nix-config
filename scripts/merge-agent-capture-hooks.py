@@ -16,15 +16,20 @@ from agent_tools.artifacts import atomic_output  # noqa: E402
 
 
 def owned(hook):
+    """Match capture handlers in ~/.local/bin or the former ~/.local/bin/ai-tools."""
     command = hook.get("command", "")
     try:
         words = shlex.split(command)
     except ValueError:
         return False
-    return any(word in {
-        f"$HOME/.local/bin/ai-tools/{name}",
-        str(Path.home() / ".local/bin/ai-tools" / name),
-    } for word in words for name in ("agent-cache-capture", "sweep-agent-assets"))
+    roots = ("$HOME/.local/bin", str(Path.home() / ".local/bin"))
+    paths = {
+        f"{root}{folder}/{name}"
+        for root in roots
+        for folder in ("", "/ai-tools")
+        for name in ("agent-cache-capture", "sweep-agent-assets")
+    }
+    return any(word in paths for word in words)
 
 
 def validate(data):

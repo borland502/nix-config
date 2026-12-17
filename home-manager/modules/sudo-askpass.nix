@@ -14,14 +14,14 @@
   ];
   dispatcher = pkgs.writeShellScript "sudo-askpass" (
     builtins.replaceStrings ["@ASKPASS_HELPERS@"] [(lib.escapeShellArgs helpers)]
-    (builtins.readFile ../../ai-tools/scripts/sudo-askpass)
+    (builtins.readFile ./sudo-askpass.sh)
   );
   defaultAskpass = ''
-    export SUDO_ASKPASS="''${SUDO_ASKPASS:-${config.home.homeDirectory}/.local/bin/ai-tools/sudo-askpass}"
+    export SUDO_ASKPASS="''${SUDO_ASKPASS:-${config.home.homeDirectory}/.local/bin/sudo-askpass}"
   '';
 in
   lib.mkIf pkgs.stdenv.isLinux {
-    home.file.".local/bin/ai-tools/sudo-askpass".source = dispatcher;
+    home.file.".local/bin/sudo-askpass".source = dispatcher;
     home.sessionVariablesExtra = defaultAskpass;
     programs.zsh.envExtra = defaultAskpass;
   }

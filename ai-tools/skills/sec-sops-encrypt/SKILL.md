@@ -79,7 +79,7 @@ secrets."ops_agent/jira_token" = {
 
 ### 4. Update Code to Read from Secret Path
 
-In your script (e.g., `ops-agent.py`):
+In your script (e.g., `ops-agent`):
 
 ```python
 def _jira_token() -> str:

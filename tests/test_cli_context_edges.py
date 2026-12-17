@@ -53,7 +53,7 @@ class CliContextEdges(unittest.TestCase):
             with self.subTest(flag=flag):
                 before = sorted(str(p.relative_to(self.base)) for p in self.base.rglob("*"))
                 result = subprocess.run(
-                    [sys.executable, str(ROOT / "ai-tools/scripts/ops-agent.py"), flag],
+                    [sys.executable, str(ROOT / "chezmoi/dot_local/bin/executable_ops-agent"), flag],
                     cwd="/", env=self.env, stdin=subprocess.DEVNULL,
                     capture_output=True, text=True, timeout=5,
                 )

@@ -2,27 +2,27 @@
 # install.sh is permanent: the bootstrap runs before zsh is guaranteed and must work under bash 3.2.
 # Every other entry is legacy, pending conversion. Remove it when the script converts.
 
-ai-tools/git-hooks/commit-msg
-ai-tools/scripts/aws-mcp-server
-ai-tools/scripts/compress-old-cache
-ai-tools/scripts/log-bash.sh
-ai-tools/scripts/log-instructions.sh
-ai-tools/scripts/log-skill.sh
-ai-tools/scripts/log-thinking.sh
-ai-tools/scripts/sweep-agent-assets
 ai-tools/skills/flow-brainstorming/scripts/start-server.sh
 ai-tools/skills/flow-brainstorming/scripts/stop-server.sh
 ai-tools/skills/flow-subagent-driven-development/scripts/review-package
 ai-tools/skills/flow-subagent-driven-development/scripts/sdd-workspace
 ai-tools/skills/flow-subagent-driven-development/scripts/task-brief
 ai-tools/skills/flow-systematic-debugging/find-polluter.sh
+chezmoi/dot_config/git/hooks/executable_commit-msg
 chezmoi/dot_config/keepassxc/modify_keepassxc.ini
+chezmoi/dot_local/bin/executable_aws-mcp-server
 chezmoi/dot_local/bin/executable_btrfs-safety-snapshot
 chezmoi/dot_local/bin/executable_cache-scan
 chezmoi/dot_local/bin/executable_cdemu-mount
+chezmoi/dot_local/bin/executable_compress-old-cache
 chezmoi/dot_local/bin/executable_kac
+chezmoi/dot_local/bin/executable_log-bash.sh
+chezmoi/dot_local/bin/executable_log-instructions.sh
+chezmoi/dot_local/bin/executable_log-skill.sh
+chezmoi/dot_local/bin/executable_log-thinking.sh
 chezmoi/dot_local/bin/executable_mdp-local
 chezmoi/dot_local/bin/executable_remote-desktop
+chezmoi/dot_local/bin/executable_sweep-agent-assets
 chezmoi/dot_local/bin/executable_vivaldi-extension-policy
 chezmoi/dot_local/bin/executable_wake
 chezmoi/dot_local/lib/hosts-toml

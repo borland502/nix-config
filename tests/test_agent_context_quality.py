@@ -139,9 +139,10 @@ class ContextQualityTests(unittest.TestCase):
             shutil.copyfile(
                 ROOT / "chezmoi/dot_local/bin/executable_cache-scan", command
             )
-            collector = home / ".local/bin/ai-tools/agent-cache-capture"
-            collector.parent.mkdir()
-            shutil.copyfile(ROOT / "ai-tools/scripts/agent-cache-capture", collector)
+            collector = home / ".local/bin/agent-cache-capture"
+            shutil.copyfile(
+                ROOT / "chezmoi/dot_local/bin/executable_agent-cache-capture", collector
+            )
             env = {
                 **os.environ,
                 "HOME": directory,

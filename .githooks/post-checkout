@@ -1,14 +1,14 @@
 #!/usr/bin/env sh
 # Approve a new worktree's .envrc for direnv when it matches main, by
-# delegating to ai-tools/git-hooks/post-checkout, the copy home-manager deploys
-# to ~/.config/git/hooks for every other repository. core.hooksPath=.githooks
+# delegating to chezmoi/dot_config/git/hooks/executable_post-checkout, the copy
+# chezmoi deploys to ~/.config/git/hooks for every other repository. core.hooksPath=.githooks
 # replaces that global directory here (see commit-msg), hence this shim.
 #
 # The deployed direnv-allow-worktree helper is preferred. This checkout's copy
 # is used only where none is installed, such as a fresh clone.
 
 repo_root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
-impl="$repo_root/ai-tools/git-hooks/post-checkout"
+impl="$repo_root/chezmoi/dot_config/git/hooks/executable_post-checkout"
 [ -f "$impl" ] || exit 0
 
 if [ -z "${DIRENV_ALLOW_WORKTREE:-}" ] &&

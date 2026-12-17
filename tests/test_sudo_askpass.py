@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-DISPATCHER = ROOT / "ai-tools/scripts/sudo-askpass"
+DISPATCHER = ROOT / "home-manager/modules/sudo-askpass.sh"
 MODULE = ROOT / "home-manager/modules/sudo-askpass.nix"
 
 
@@ -133,7 +133,7 @@ class ModuleTests(unittest.TestCase):
             config["programs"]["zsh"]["envExtra"],
         ):
             for value, expected in (
-                (None, "/home/test user/.local/bin/ai-tools/sudo-askpass"),
+                (None, "/home/test user/.local/bin/sudo-askpass"),
                 ("/explicit helper", "/explicit helper"),
             ):
                 env = {} if value is None else {"SUDO_ASKPASS": value}

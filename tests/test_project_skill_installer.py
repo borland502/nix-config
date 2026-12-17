@@ -9,7 +9,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-INSTALLER = ROOT / "ai-tools/scripts/install-project-skill"
+INSTALLER = ROOT / "chezmoi/dot_local/bin/executable_install-project-skill"
 TEMPLATES = ROOT / "ai-tools/project-skills"
 
 
@@ -164,7 +164,7 @@ class ProjectSkillInstallerTests(unittest.TestCase):
         self.assertFalse((self.project / ".agents").exists())
 
     def test_installed_script_uses_data_home_from_unrelated_cwd(self):
-        script = self.home / ".local/bin/ai-tools/install-project-skill"
+        script = self.home / ".local/bin/install-project-skill"
         script.parent.mkdir(parents=True)
         shutil.copyfile(INSTALLER, script)
         share = self.home / ".local/share/agent-tools/project-skills"

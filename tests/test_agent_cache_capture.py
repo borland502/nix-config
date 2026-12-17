@@ -22,8 +22,8 @@ import fcntl
 
 
 REPO = Path(__file__).resolve().parents[1]
-CAPTURE = REPO / "ai-tools/scripts/agent-cache-capture"
-SWEEPER = REPO / "ai-tools/scripts/sweep-agent-assets"
+CAPTURE = REPO / "chezmoi/dot_local/bin/executable_agent-cache-capture"
+SWEEPER = REPO / "chezmoi/dot_local/bin/executable_sweep-agent-assets"
 CAPTURE_API = runpy.run_path(str(CAPTURE), run_name="agent_cache_capture_test")
 
 
@@ -714,10 +714,19 @@ class AgentCacheCaptureTests(CaptureFixture):
         source = self.config / "codex/sessions/a.jsonl"
         source.parent.mkdir(parents=True)
         source.write_text("one")
-        subprocess.run([str(SWEEPER), "--force"], env=self.env, check=True)
+        # Installed names: the sweeper execs its sibling agent-cache-capture.
+        bin_dir = self.base / "bin"
+        bin_dir.mkdir()
+        for path in (CAPTURE, SWEEPER):
+            target = bin_dir / path.name.removeprefix("executable_")
+            shutil.copyfile(path, target)
+            target.chmod(0o755)
+        env = dict(self.env, AGENT_TOOLS_LIB=str(REPO / "chezmoi/dot_local/lib"))
+        sweeper = bin_dir / "sweep-agent-assets"
+        subprocess.run([str(sweeper), "--force"], env=env, check=True)
         self.assertEqual(self.captured_for(source).read_text(), "one")
         refused = subprocess.run(
-            [str(SWEEPER), "--prune"], env=self.env, text=True, capture_output=True
+            [str(sweeper), "--prune"], env=env, text=True, capture_output=True
         )
         self.assertEqual(refused.returncode, 2)
 

@@ -12,7 +12,8 @@ HARNESS_DIRS = {"claude": ".claude", "codex": ".agents", "copilot": ".github"}
 
 
 def template_root():
-    source = Path(__file__).resolve().parents[1] / "project-skills"
+    # Source checkout: chezmoi/dot_local/bin -> repository root -> ai-tools.
+    source = Path(__file__).resolve().parents[3] / "ai-tools/project-skills"
     if source.is_dir():
         return source
     data_home = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share")

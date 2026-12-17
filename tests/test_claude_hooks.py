@@ -8,7 +8,7 @@ import tempfile
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SCRIPTS = ROOT / "ai-tools/scripts"
+BIN = ROOT / "chezmoi/dot_local/bin"
 
 
 def transcript_line(read=10, creation=2, fresh=1):
@@ -33,7 +33,7 @@ class CacheStats(unittest.TestCase):
 
     def run_hook(self, payload):
         return subprocess.run(
-            ["zsh", str(SCRIPTS / "claude-cache-stats")],
+            ["zsh", str(BIN / "executable_claude-cache-stats")],
             input=json.dumps(payload),
             text=True,
             capture_output=True,
@@ -58,7 +58,7 @@ class CacheStats(unittest.TestCase):
 class BashHabitsHint(unittest.TestCase):
     def hint(self, command, **env):
         result = subprocess.run(
-            [sys.executable, "-I", str(SCRIPTS / "bash-habits-hint")],
+            [sys.executable, "-I", str(BIN / "executable_bash-habits-hint")],
             input=json.dumps({"tool_name": "Bash", "tool_input": {"command": command}}),
             text=True,
             capture_output=True,
@@ -109,7 +109,7 @@ class BashHabitsHint(unittest.TestCase):
 
     def test_bad_payload_is_ignored(self):
         result = subprocess.run(
-            [sys.executable, "-I", str(SCRIPTS / "bash-habits-hint")],
+            [sys.executable, "-I", str(BIN / "executable_bash-habits-hint")],
             input="not json", text=True, capture_output=True, check=False,
         )
         self.assertEqual((result.returncode, result.stdout), (0, ""))
@@ -157,7 +157,7 @@ class FormatOnEdit(unittest.TestCase):
         if not path.exists():
             path.write_text("x\n")
         return subprocess.run(
-            [sys.executable, "-I", str(SCRIPTS / "format-on-edit")],
+            [sys.executable, "-I", str(BIN / "executable_format-on-edit")],
             input=json.dumps({"tool_name": "Edit", "tool_input": {"file_path": str(path)}}),
             text=True,
             capture_output=True,
@@ -205,7 +205,7 @@ class FormatOnEdit(unittest.TestCase):
 
     def test_missing_file_is_ignored(self):
         result = subprocess.run(
-            [sys.executable, "-I", str(SCRIPTS / "format-on-edit")],
+            [sys.executable, "-I", str(BIN / "executable_format-on-edit")],
             input=json.dumps({"tool_input": {"file_path": str(self.repo / "gone.nix")}}),
             text=True, capture_output=True, env=self.env, check=False,
         )

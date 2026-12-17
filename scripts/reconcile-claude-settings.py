@@ -33,9 +33,14 @@ def reconcile(data, manifest):
         if isinstance(value, dict):
             for key, item in value.items():
                 if key == "command" and isinstance(item, str):
+                    # These scripts left ~/.local/bin/ai-tools for ~/.local/bin.
                     value[key] = re.sub(
-                        r"/\.local/bin/(log-bash\.sh|log-thinking\.sh|compress-old-cache|claude-cache-stats|aws-mcp-server)",
-                        r"/.local/bin/ai-tools/\1",
+                        r"/\.local/bin/ai-tools/(agent-cache-capture|aws-mcp-server|"
+                        r"bash-habits-hint|claude-cache-stats|compress-old-cache|"
+                        r"format-on-edit|install-project-skill|log-bash\.sh|"
+                        r"log-instructions\.sh|log-skill\.sh|log-thinking\.sh|"
+                        r"sweep-agent-assets)\b",
+                        r"/.local/bin/\1",
                         item,
                     )
                 else:
@@ -70,42 +75,42 @@ def reconcile(data, manifest):
             "PostToolUse",
             "Bash",
             "log-bash.sh",
-            'AGENT_NAME=claude bash "$HOME/.local/bin/ai-tools/log-bash.sh"',
+            'AGENT_NAME=claude bash "$HOME/.local/bin/log-bash.sh"',
             {"async": True},
         ),
         (
             "PostToolUse",
             "Skill",
             "log-skill.sh",
-            'AGENT_NAME=claude bash "$HOME/.local/bin/ai-tools/log-skill.sh"',
+            'AGENT_NAME=claude bash "$HOME/.local/bin/log-skill.sh"',
             {"async": True},
         ),
         (
             "InstructionsLoaded",
             None,
             "log-instructions",
-            'AGENT_NAME=claude bash "$HOME/.local/bin/ai-tools/log-instructions.sh"',
+            'AGENT_NAME=claude bash "$HOME/.local/bin/log-instructions.sh"',
             {"async": True},
         ),
         (
             "SessionEnd",
             None,
             "claude-cache-stats",
-            "$HOME/.local/bin/ai-tools/claude-cache-stats",
+            "$HOME/.local/bin/claude-cache-stats",
             {"async": True},
         ),
         (
             "PreToolUse",
             "Bash",
             "bash-habits-hint",
-            '"$HOME/.local/bin/ai-tools/bash-habits-hint"',
+            '"$HOME/.local/bin/bash-habits-hint"',
             {"timeout": 5},
         ),
         (
             "PostToolUse",
             "Edit|Write|MultiEdit",
             "format-on-edit",
-            '"$HOME/.local/bin/ai-tools/format-on-edit"',
+            '"$HOME/.local/bin/format-on-edit"',
             {"timeout": 30},
         ),
     ]
@@ -115,7 +120,7 @@ def reconcile(data, manifest):
             expected = next(
                 word
                 for word in shlex.split(command)
-                if word.startswith("$HOME/.local/bin/ai-tools/")
+                if word.startswith("$HOME/.local/bin/")
             )
             words = shlex.split(handler.get("command", ""))
         except (ValueError, TypeError, StopIteration):
