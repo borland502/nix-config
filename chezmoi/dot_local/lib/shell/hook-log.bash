@@ -9,6 +9,16 @@ agent_hook_truncate() {
 	fi
 }
 
+# agent_hook_session_log AGENT SID prints ~/.cache/AGENT/session_SID.log, the
+# path cache-scan reads, after creating its directory. AGENT must already be
+# normalized; needs agent-cache.bash.
+agent_hook_session_log() {
+	local dir
+	dir=$(agent_cache_path "$HOME" "$1")
+	mkdir -p "$dir"
+	printf '%s/session_%s.log' "$dir" "$2"
+}
+
 # agent_hook_record EVENT STATUS CWD COMMAND STDOUT STDERR
 agent_hook_record() {
 	printf '\n## [%s] status=%s event=%s cwd=%s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$2" "$1" "${3:-?}"

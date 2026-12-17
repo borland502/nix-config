@@ -54,6 +54,22 @@ after=$(set +o; trap -p; pwd; umask)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_session_log_path_creates_agent_directory(self):
+        script = """set -eu
+source "$AGENT_TOOLS_SHELL_LIB/agent-cache.bash"
+source "$AGENT_TOOLS_SHELL_LIB/hook-log.bash"
+agent_hook_session_log testagent abc-123
+"""
+        result = subprocess.run(
+            ["bash", "-c", script], env=self.env, text=True, capture_output=True,
+            check=False,
+        )
+        self.assertEqual(result.returncode, 0, result.stderr)
+        expected = Path(self.home.name, ".cache/testagent/session_abc-123.log")
+        self.assertEqual(result.stdout, str(expected))
+        self.assertTrue(expected.parent.is_dir())
+        self.assertFalse(expected.exists())
+
     def test_installed_hooks_load_sibling_library(self):
         local = Path(self.home.name, "local")
         shutil.copytree(LIB, local / "lib/shell")

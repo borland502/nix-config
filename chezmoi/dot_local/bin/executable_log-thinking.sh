@@ -49,10 +49,9 @@ fi
 [[ -n "$src" && -f "$src" ]] || exit 0
 [[ -n "$sid" ]] || sid=$(basename "$src" .jsonl)
 
-log_dir=$(agent_cache_path "$HOME" "$agent")
-state_dir="$log_dir/.thinking-cursor"
-mkdir -p "$log_dir" "$state_dir"
-logfile="$log_dir/session_${sid}.log"
+logfile=$(agent_hook_session_log "$agent" "$sid")
+state_dir="${logfile%/*}/.thinking-cursor"
+mkdir -p "$state_dir"
 
 # Per-source line cursor: each hook fire processes only newly-appended lines.
 key=$(printf '%s' "$src" | cksum | cut -d' ' -f1)

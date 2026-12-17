@@ -101,7 +101,5 @@ truncate_field() {
 	agent_hook_truncate "$data" "$max_chars" "... [truncated $((${#data} - max_chars)) of ${#data} chars -- rerun with tee to a ~/.cache file for the full output]"
 }
 
-log_dir=$(agent_cache_path "$HOME" "$agent")
-logfile="$log_dir/session_${sid}.log"
-mkdir -p "$log_dir"
+logfile=$(agent_hook_session_log "$agent" "$sid")
 agent_hook_record bash "$status" "$cwd" "$cmd" "$(truncate_field "$stdout")" "$(truncate_field "$stderr")" | agent_hook_append "$logfile"

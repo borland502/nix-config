@@ -9,7 +9,7 @@ Managed helpers share Python code in [agent_tools](../chezmoi/dot_local/lib/agen
 | `agent_tools.process` | Checked subprocess execution, timeout errors, and JSON decoding |
 | `agent_tools.artifacts` | Private directories and atomic file publication |
 | `shell/agent-cache.bash` | Agent-name normalization and existing home-cache path construction |
-| `shell/hook-log.bash` | Truncation, hook record formatting, and private append |
+| `shell/hook-log.bash` | Session log path, truncation, hook record formatting, and private append |
 
 ## Loading libraries
 
@@ -25,7 +25,7 @@ Shell hooks default `AGENT_TOOLS_SHELL_LIB` to the `lib/shell` directory beside 
 
 - Sourcing a shell module defines functions without changing options, traps, cwd, or umask. `agent_hook_append` scopes its private umask to a subshell.
 - `agent_cache_path` takes a home directory and normalized agent name. Callers retain their existing cache-root overrides and fallback policies; the helper does not select a new XDG policy.
-- Hook callers own event parsing, stderr classification, redaction, cursor state, and truncation messages. The shared formatter retains the scanner's session record schema.
+- Hook callers own event parsing, stderr classification, redaction, cursor state, and truncation messages. The shared formatter retains the scanner's session record schema, and `agent_hook_session_log` owns the `session_<id>.log` name the scanner reads.
 - `get_main` preserves raw successful response bytes; HTTP configuration and pagination stay in the existing Atlassian client.
 - `ProcessTimeout` is a `ProcessError` subtype. `run_json` decodes only successful command output. Callers choose timeout budgets and distinguish prose-producing commands from JSON reads.
 - `atomic_output` publishes only after its context exits successfully. Validate stream content inside the context; use `before_publish` for a final check after the temporary file has been synced and closed. `private_directory` rejects a symlink at the target directory; ancestry containment and target-file policy remain caller responsibilities.

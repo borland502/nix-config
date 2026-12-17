@@ -37,7 +37,5 @@ cwd=$(printf '%s' "$input" | jq -r '.cwd // ""')
 
 agent=$(agent_cache_normalize "${AGENT_NAME:-claude}")
 
-log_dir=$(agent_cache_path "$HOME" "$agent")
-logfile="$log_dir/session_${sid}.log"
-mkdir -p "$log_dir"
+logfile=$(agent_hook_session_log "$agent" "$sid")
 agent_hook_record instructions ok "$cwd" "InstructionsLoaded reason=$reason file=$file_path" "" "" | agent_hook_append "$logfile"
