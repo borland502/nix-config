@@ -184,7 +184,7 @@ devcontainer. It is not a read-only test or a substitute for a build.
 | `home-manager/` | Shared profiles, modules, packages, and editor settings |
 | `chezmoi/` | Dotfile source tree and encrypted project overlays |
 | `secrets/` | SOPS-encrypted structured secrets |
-| `ai-tools/` | Shared skills, agents, hooks, and automation scripts |
+| `ai-tools/` | Shared skills, agents, and hook manifests |
 | `pkgs/` | Repository-owned packages and tools |
 | `taskfiles/` | Quality and deployment task groups |
 | `tests/` | Fixture-based helper tests |

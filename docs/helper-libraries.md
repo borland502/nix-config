@@ -13,11 +13,13 @@ Managed helpers share Python code in [agent_tools](../chezmoi/dot_local/lib/agen
 
 ## Loading libraries
 
+Every helper, including the agent hook scripts, is a chezmoi file in `~/.local/bin` and loads the library installed beside it in `~/.local/lib`. Chezmoi copies files rather than linking them, so the sibling directory is reliable.
+
 Python consumers retain small entry-point bootstraps for source-tree and installed execution. `AGENT_TOOLS_LIB` selects an explicit library directory where supported; a global `PYTHONPATH` is unnecessary. Repository lint commands always import the checkout's library.
 
-Managed shell hooks receive `AGENT_TOOLS_SHELL_LIB` from Home Manager wrappers. Source-tree fixtures pass the same override. The standalone zsh `gh-run-logs` command loads its sibling `lib/shell` directory (resolved from `${0:A}`), so `agent-cache.bash` must stay valid under both bash and `emulate -R zsh` with `no_unset`.
+Shell hooks default `AGENT_TOOLS_SHELL_LIB` to the `lib/shell` directory beside their `bin` directory; fixtures set it to the checkout's copy. The zsh `gh-run-logs` command resolves the same sibling from `${0:A}`, so `agent-cache.bash` must stay valid under both bash and `emulate -R zsh` with `no_unset`. Hook scripts run under whichever `bash` the agent finds on `PATH`, so they stay compatible with bash 3.2; timers pin a Nix `bash` or `python3` themselves.
 
-[agent-tools-libraries.nix](../home-manager/lib/agent-tools-libraries.nix) defines the shared Python and shell store sources. The Python source excludes bytecode and non-Python files. Wrappers use store paths rather than assuming a script symlink has a neighboring library.
+[agent-tools-libraries.nix](../home-manager/lib/agent-tools-libraries.nix) defines the Python store source that Home Manager activation helpers, such as the settings reconcilers, import from a fixed store path. It excludes bytecode and non-Python files.
 
 ## Behavior contracts
 

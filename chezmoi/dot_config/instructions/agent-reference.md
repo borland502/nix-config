@@ -482,8 +482,9 @@ the nix-config repo.
   first install and update. Runs on `chezmoi apply` (via
   `run_onchange_install-agent-clis`), on `task agents:update`, and at the tail
   of `task upgrade`.
-- **`ops-agent`** — Deployed via `home-manager/common.nix` as
-  `writeShellScriptBin` (source `ai-tools/scripts/ops-agent.py`). Two modes:
+- **`ops-agent`** — A chezmoi helper in `~/.local/bin` (source
+  `chezmoi/dot_local/bin/executable_ops-agent`) that loads `agent_tools` from
+  `~/.local/lib`. Two modes:
   `ops-agent --tool <name> '<json>'` runs one Jira/ECS tool deterministically
   (no model, no credits — e.g.
   `ops-agent --tool jira_get_issue '{"ticket_id":"MDPMDD-828"}'`);
@@ -497,7 +498,7 @@ the nix-config repo.
 
 ## Explicit project skill templates
 
-`~/.local/bin/ai-tools/install-project-skill TEMPLATE --project REPOSITORY_ROOT
+`install-project-skill TEMPLATE --project REPOSITORY_ROOT
 --harness claude|codex|copilot` copies a generic template into that project's
 `.claude/skills`, `.agents/skills` or `.github/skills` directory. The template
 names are `database-investigation` and `api-contract-parity`. Configure the
@@ -518,14 +519,14 @@ trees are rejected if they contain symlinks or special files. Run isolated
 installer checks through `task check:agent-tools`. Installing guidance does not
 authorize live database or API operations.
 
-## Automation Scripts (~/.local/bin/ai-tools)
+## Automation Scripts
 
-Hook/timer automation and MCP launchers deployed by home-manager from
-`ai-tools/scripts/` are listed below. The subdirectory is deliberately **not**
-on `$PATH`; configured hooks, timers and MCP clients invoke these through
-absolute paths. Never run the listed automation by hand against real state.
-The separately documented `install-project-skill` command is an explicit manual
-CLI in the same directory; its opt-in use does not permit manual hook execution.
+Hook/timer automation and MCP launchers are ordinary chezmoi helpers in
+`~/.local/bin`, sourced from `chezmoi/dot_local/bin`. Configured hooks, timers
+and MCP clients invoke these through absolute paths. Never run the listed
+automation by hand against real state. The separately documented
+`install-project-skill` command is an explicit manual CLI; its opt-in use does
+not permit manual hook execution.
 
 - **`log-bash.sh`** — Bash `PostToolUse` hook logger. Wired for Claude via
   `~/.config/claude/settings.json`, Copilot via
