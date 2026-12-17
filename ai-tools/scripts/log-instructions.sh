@@ -18,6 +18,8 @@
 # no equivalent event. Side-effect-only hook — Claude ignores the exit code.
 set -euo pipefail
 
+# Installed beside ~/.local/lib; tests may point elsewhere.
+: "${AGENT_TOOLS_SHELL_LIB:=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib/shell" && pwd)}"
 # shellcheck source=chezmoi/dot_local/lib/shell/agent-cache.bash
 source "$AGENT_TOOLS_SHELL_LIB/agent-cache.bash"
 # shellcheck source=chezmoi/dot_local/lib/shell/hook-log.bash

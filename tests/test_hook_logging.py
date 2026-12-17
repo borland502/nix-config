@@ -50,6 +50,37 @@ after=$(set +o; trap -p; pwd; umask)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(result.stdout, "")
 
+    def test_installed_hooks_load_sibling_library(self):
+        local = Path(self.home.name, "local")
+        shutil.copytree(LIB, local / "lib/shell")
+        (local / "bin").mkdir()
+        env = dict(self.env)
+        env.pop("AGENT_TOOLS_SHELL_LIB")
+        names = ("log-bash.sh", "log-skill.sh", "log-thinking.sh",
+                 "log-instructions.sh", "compress-old-cache")
+        for name in names:
+            with self.subTest(name):
+                exe = local / "bin" / name
+                shutil.copy(SCRIPTS / name, exe)
+                result = subprocess.run(
+                    ["bash", str(exe)], input="{}", text=True,
+                    capture_output=True, env=env,
+                )
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("No such file", result.stderr)
+        payload = {
+            "tool_name": "Bash",
+            "tool_input": {"command": "echo hi"},
+            "tool_response": {"stdout": "hello", "stderr": ""},
+            "session_id": "s",
+            "cwd": "/work",
+        }
+        subprocess.run(
+            ["bash", str(local / "bin/log-bash.sh")], input=json.dumps(payload),
+            text=True, capture_output=True, env=env, check=True,
+        )
+        self.assertIn("echo hi", self.log().read_text())
+
     def test_bash_payloads_and_private_mode(self):
         payload = {
             "tool_name": "Bash",
