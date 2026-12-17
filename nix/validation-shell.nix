@@ -6,6 +6,7 @@ pkgs.mkShell {
     chezmoi
     alejandra
     deadnix
+    direnv # tests/test_direnv_allow_worktree.py drives a real direnv allow store
     fd
     git
     gitleaks

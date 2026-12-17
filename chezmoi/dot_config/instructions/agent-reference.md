@@ -250,6 +250,14 @@ the nix-config repo.
 - **`git-worktree-audit [REPO] [--base REF ...]`** — Read-only worktree
   inventory showing merge, detached/stale, and dirty state. It never prunes or
   removes worktrees.
+- **`direnv-allow-worktree [--all] [DIR]`** — Approve a linked worktree's
+  `.envrc` for direnv only when it is byte-identical to the main checkout's
+  approved `.envrc` and to the copy committed on the default branch
+  (`origin/HEAD`, else `main` or `master`). It refuses a symlinked or
+  explicitly denied `.envrc` and explains any refusal. The global and
+  nix-config `post-checkout` hooks run it after `git worktree add`; `--all`
+  covers worktrees that existed before. Exit 1 means at least one `.envrc` stays
+  blocked for review and a manual `direnv allow`.
 - **`jira-my-tickets`** — Print open Jira tickets assigned to the current user
   (status not Done, ordered by rank). Delegates auth and base-URL
   composition to `jira-get` (Bearer PAT; no email involved).

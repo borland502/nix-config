@@ -58,6 +58,10 @@ mutation or conceal a blocker requiring permission.
 
 Check root and ancestors for an allowed `.envrc`; run project commands through
 `direnv exec ROOT COMMAND`. A login shell does not substitute for this.
+A new worktree's `.envrc` starts blocked. The `post-checkout` hook approves it
+when it matches the approved main checkout and the default branch; otherwise
+`direnv-allow-worktree WORKTREE_PATH` explains the refusal. Do not run
+`direnv allow` on a changed `.envrc` without the user's review.
 Inspect repository instructions and declared workflows; use their setup and
 baseline checks appropriate to the change. Do not blindly install dependencies
 when the existing project environment is sufficient. Preserve unrelated dirty
