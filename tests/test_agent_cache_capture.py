@@ -8,8 +8,10 @@ import os
 from pathlib import Path
 import resource
 import runpy
+import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -735,3 +737,19 @@ class SharedCaptureNormalizationTests(unittest.TestCase):
             CAPTURE_API["normalize"](value), CAPTURE_API["normalize"](json.dumps(value))
         )
         self.assertEqual(CAPTURE_API["normalize"](value)["session_id"], "isolated")
+
+
+class InstalledLayoutTests(unittest.TestCase):
+    def test_installed_capture_loads_sibling_library(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            local = Path(temp, "local")
+            (local / "bin").mkdir(parents=True)
+            shutil.copytree(REPO / "chezmoi/dot_local/lib/agent_tools", local / "lib/agent_tools",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            exe = local / "bin/agent-cache-capture"
+            shutil.copyfile(CAPTURE, exe)
+            env = dict(os.environ, HOME=str(Path(temp, "home")))
+            env.pop("AGENT_TOOLS_LIB", None)
+            result = subprocess.run([sys.executable, str(exe), "--help"], env=env,
+                                    text=True, capture_output=True)
+            self.assertEqual(result.returncode, 0, result.stderr)

@@ -17,17 +17,13 @@ import time
 import tomllib
 from typing import Any, Callable, Iterable, Iterator, NamedTuple
 
-_library = os.environ.get("AGENT_TOOLS_LIB")
-if _library:
-    sys.path.insert(0, _library)
-else:
-    _source_library = Path(__file__).resolve().parents[2] / "chezmoi/dot_local/lib"
-    sys.path.insert(
-        0,
-        str(
-            _source_library if _source_library.is_dir() else Path.home() / ".local/lib"
-        ),
-    )
+for _lib in (Path(os.environ["AGENT_TOOLS_LIB"]) if os.environ.get("AGENT_TOOLS_LIB") else Path(__file__).resolve().parent.parent / "lib",
+             Path(__file__).resolve().parent.parent / "lib",
+             Path(__file__).resolve().parents[2] / "chezmoi/dot_local/lib",
+             Path.home() / ".local/lib"):
+    if (_lib / "agent_tools").is_dir():
+        sys.path.insert(0, str(_lib))
+        break
 from agent_tools.artifacts import atomic_output, atomic_write, private_directory
 from agent_tools.events import normalize_hook
 from agent_tools.paths import agent_homes, capture_root
