@@ -34,8 +34,8 @@ if printf '%s' "$input" | jq -e '.toolName' >/dev/null 2>&1; then
 	# Copilot postToolUse: toolArgs is a JSON string; result text is human-readable.
 	tool_name=$(printf '%s' "$input" | jq -r '.toolName // ""')
 	case "$tool_name" in
-		bash | run_in_terminal | functions.run_in_terminal) ;;
-		*) exit 0 ;;
+	bash | run_in_terminal | functions.run_in_terminal) ;;
+	*) exit 0 ;;
 	esac
 	cmd=$(printf '%s' "$input" | jq -r '
 		if (.toolArgs | type) == "string" then ((.toolArgs | fromjson | .command) // "")

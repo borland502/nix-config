@@ -33,22 +33,22 @@ tmp_file=$(mktemp)
 trap 'rm -f "$tmp_file"' EXIT
 
 grep -viE \
-  -e '^[[:space:]]*Co-authored-by:[[:space:]]*Copilot([[:space:]]|<|$)' \
-  -e '^[[:space:]]*Co-authored-by:[[:space:]]*Claude([[:space:]]|<|$)' \
-  -e '^[[:space:]]*Co-authored-by:.*<[0-9]+\+Copilot@' \
-  -e '^[[:space:]]*Co-authored-by:.*<noreply@anthropic\.com>' \
-  -e '^[[:space:]]*(🤖[[:space:]]*)?Generated with[[:space:]]+\[?Claude Code' \
-  -e '^[[:space:]]*Claude-Session:' \
-  "$msg_file" >"$tmp_file" || true
+	-e '^[[:space:]]*Co-authored-by:[[:space:]]*Copilot([[:space:]]|<|$)' \
+	-e '^[[:space:]]*Co-authored-by:[[:space:]]*Claude([[:space:]]|<|$)' \
+	-e '^[[:space:]]*Co-authored-by:.*<[0-9]+\+Copilot@' \
+	-e '^[[:space:]]*Co-authored-by:.*<noreply@anthropic\.com>' \
+	-e '^[[:space:]]*(🤖[[:space:]]*)?Generated with[[:space:]]+\[?Claude Code' \
+	-e '^[[:space:]]*Claude-Session:' \
+	"$msg_file" >"$tmp_file" || true
 
 # Collapse trailing blank lines left behind by a removed trailer block.
 awk 'BEGIN { blanks = 0 }
      /^[[:space:]]*$/ { blanks++; next }
      { while (blanks-- > 0) print ""; blanks = 0; print }' \
-  "$tmp_file" >"$msg_file"
+	"$tmp_file" >"$msg_file"
 
 if [ "$(cksum <"$msg_file")" != "$before_hash" ]; then
-  echo "commit-msg: removed AI-agent attribution trailer(s)" >&2
+	echo "commit-msg: removed AI-agent attribution trailer(s)" >&2
 fi
 
 exit 0
