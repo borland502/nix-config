@@ -184,7 +184,7 @@
     # `task agents:update`). nixpkgs lags these CLIs by weeks and a read-only
     # store copy cannot self-update, freezing the Copilot CLI on a build that
     # rejects current subagent models. See flake.nix / AGENTS.md.
-    opsAgent
+    # ops-agent is a chezmoi helper in ~/.local/bin, like jira-get.
 
     # Secret management
     age
@@ -247,12 +247,6 @@
   # OAuth) — stdlib-only Python, no anthropic SDK / API key needed.
   keepassPython = pkgs.writeShellScriptBin "keepass-python" ''
     exec ${pkgs.python3.withPackages (ps: [ps.pykeepass])}/bin/python3 "$@"
-  '';
-  agentToolsLibraries = import ./lib/agent-tools-libraries.nix {inherit lib;};
-  agentToolsLib = agentToolsLibraries.python;
-  opsAgent = pkgs.writeShellScriptBin "ops-agent" ''
-    export AGENT_TOOLS_LIB="''${AGENT_TOOLS_LIB:-${agentToolsLib}}"
-    exec ${pkgs.python3}/bin/python ${../ai-tools/scripts/ops-agent.py} "$@"
   '';
 in {
   nixpkgs.config = {

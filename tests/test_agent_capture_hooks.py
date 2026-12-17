@@ -30,9 +30,9 @@ class HookTests(unittest.TestCase):
     def test_configured_commands_capture_without_model_facing_output(self):
         with tempfile.TemporaryDirectory() as tmp:
             home = Path(tmp)
-            executable = home / ".local/bin/ai-tools/agent-cache-capture"
+            executable = home / ".local/bin/agent-cache-capture"
             executable.parent.mkdir(parents=True)
-            shutil.copyfile(ROOT / "ai-tools/scripts/agent-cache-capture", executable)
+            shutil.copyfile(ROOT / "chezmoi/dot_local/bin/executable_agent-cache-capture", executable)
             executable.chmod(0o700)
             env = dict(os.environ, HOME=tmp, AGENT_CACHE_CAPTURE_ROOT=str(home / "capture"), AGENT_TOOLS_LIB=str(ROOT / "chezmoi/dot_local/lib"))
             for agent in ("claude", "copilot", "codex"):
@@ -83,6 +83,18 @@ class HookTests(unittest.TestCase):
             self.assertIn("echo custom", commands)
             self.assertFalse(any("sweep-agent-assets" in cmd for cmd in commands))
             self.assertEqual(settings.stat().st_mode & 0o777, 0o600)
+
+    def test_merge_replaces_former_ai_tools_capture_hooks(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            settings = Path(tmp) / "settings.json"
+            legacy = {"type": "command", "command": '"$HOME/.local/bin/ai-tools/agent-cache-capture" --agent claude --event SessionStart || :'}
+            current = {"type": "command", "command": '"$HOME/.local/bin/agent-cache-capture" --agent claude --event SessionStart || :'}
+            settings.write_text(json.dumps({"hooks": {"SessionStart": [{"hooks": [legacy]}, {"hooks": [current]}]}}))
+            subprocess.run(["python3", str(MERGER), str(settings), str(HOOKS / "claude-capture.json")],
+                           check=True, capture_output=True)
+            commands = [hook["command"] for group in json.loads(settings.read_text())["hooks"]["SessionStart"]
+                        for hook in group["hooks"]]
+            self.assertEqual(commands, [current["command"]])
 
     def test_relocated_merger_uses_explicit_library(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -8,8 +8,10 @@ import os
 from pathlib import Path
 import resource
 import runpy
+import shutil
 import stat
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -20,8 +22,8 @@ import fcntl
 
 
 REPO = Path(__file__).resolve().parents[1]
-CAPTURE = REPO / "ai-tools/scripts/agent-cache-capture"
-SWEEPER = REPO / "ai-tools/scripts/sweep-agent-assets"
+CAPTURE = REPO / "chezmoi/dot_local/bin/executable_agent-cache-capture"
+SWEEPER = REPO / "chezmoi/dot_local/bin/executable_sweep-agent-assets"
 CAPTURE_API = runpy.run_path(str(CAPTURE), run_name="agent_cache_capture_test")
 
 
@@ -712,10 +714,19 @@ class AgentCacheCaptureTests(CaptureFixture):
         source = self.config / "codex/sessions/a.jsonl"
         source.parent.mkdir(parents=True)
         source.write_text("one")
-        subprocess.run([str(SWEEPER), "--force"], env=self.env, check=True)
+        # Installed names: the sweeper execs its sibling agent-cache-capture.
+        bin_dir = self.base / "bin"
+        bin_dir.mkdir()
+        for path in (CAPTURE, SWEEPER):
+            target = bin_dir / path.name.removeprefix("executable_")
+            shutil.copyfile(path, target)
+            target.chmod(0o755)
+        env = dict(self.env, AGENT_TOOLS_LIB=str(REPO / "chezmoi/dot_local/lib"))
+        sweeper = bin_dir / "sweep-agent-assets"
+        subprocess.run([str(sweeper), "--force"], env=env, check=True)
         self.assertEqual(self.captured_for(source).read_text(), "one")
         refused = subprocess.run(
-            [str(SWEEPER), "--prune"], env=self.env, text=True, capture_output=True
+            [str(sweeper), "--prune"], env=env, text=True, capture_output=True
         )
         self.assertEqual(refused.returncode, 2)
 
@@ -735,3 +746,19 @@ class SharedCaptureNormalizationTests(unittest.TestCase):
             CAPTURE_API["normalize"](value), CAPTURE_API["normalize"](json.dumps(value))
         )
         self.assertEqual(CAPTURE_API["normalize"](value)["session_id"], "isolated")
+
+
+class InstalledLayoutTests(unittest.TestCase):
+    def test_installed_capture_loads_sibling_library(self) -> None:
+        with tempfile.TemporaryDirectory() as temp:
+            local = Path(temp, "local")
+            (local / "bin").mkdir(parents=True)
+            shutil.copytree(REPO / "chezmoi/dot_local/lib/agent_tools", local / "lib/agent_tools",
+                            ignore=shutil.ignore_patterns("__pycache__"))
+            exe = local / "bin/agent-cache-capture"
+            shutil.copyfile(CAPTURE, exe)
+            env = dict(os.environ, HOME=str(Path(temp, "home")))
+            env.pop("AGENT_TOOLS_LIB", None)
+            result = subprocess.run([sys.executable, str(exe), "--help"], env=env,
+                                    text=True, capture_output=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)

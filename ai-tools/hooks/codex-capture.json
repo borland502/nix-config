@@ -5,7 +5,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event SessionStart || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event SessionStart || :",
             "timeout": 3
           }
         ]
@@ -16,7 +16,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event SessionEnd || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event SessionEnd || :",
             "timeout": 3
           }
         ]
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event UserPromptSubmit || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event UserPromptSubmit || :",
             "timeout": 3
           }
         ]
@@ -38,7 +38,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event PreToolUse || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event PreToolUse || :",
             "timeout": 3
           }
         ]
@@ -49,7 +49,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event PostToolUse || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event PostToolUse || :",
             "timeout": 3
           }
         ]
@@ -60,7 +60,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event PermissionRequest || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event PermissionRequest || :",
             "timeout": 3
           }
         ]
@@ -71,7 +71,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event SubagentStart || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event SubagentStart || :",
             "timeout": 3
           }
         ]
@@ -82,7 +82,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event SubagentStop || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event SubagentStop || :",
             "timeout": 3
           }
         ]
@@ -93,7 +93,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event Stop || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event Stop || :",
             "timeout": 3
           }
         ]
@@ -104,7 +104,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event Interrupt || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event Interrupt || :",
             "timeout": 3
           }
         ]
@@ -115,7 +115,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event PreCompact || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event PreCompact || :",
             "timeout": 3
           }
         ]
@@ -126,7 +126,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "\"$HOME/.local/bin/ai-tools/agent-cache-capture\" --agent codex --event PostCompact || :",
+            "command": "\"$HOME/.local/bin/agent-cache-capture\" --agent codex --event PostCompact || :",
             "timeout": 3
           }
         ]

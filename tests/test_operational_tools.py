@@ -1,5 +1,6 @@
 """Offline reliability contracts for operational commands."""
 import contextlib
+import importlib.machinery
 import importlib.util
 import io
 import os
@@ -16,7 +17,9 @@ LIB = ROOT / "chezmoi/dot_local/lib"
 sys.path.insert(0, str(LIB))
 
 def load_ops():
-    spec = importlib.util.spec_from_file_location("ops", ROOT / "ai-tools/scripts/ops-agent.py")
+    # Extensionless entry point: name the source loader explicitly.
+    path = str(ROOT / "chezmoi/dot_local/bin/executable_ops-agent")
+    spec = importlib.util.spec_from_loader("ops", importlib.machinery.SourceFileLoader("ops", path))
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)
     return mod
@@ -343,8 +346,8 @@ class HTTP(unittest.TestCase):
     def test_store_file_uses_explicit_library_override(self):
         import shutil
         with tempfile.TemporaryDirectory() as tmp:
-            source = Path(tmp) / "ops-agent.py"
-            shutil.copyfile(ROOT / "ai-tools/scripts/ops-agent.py", source)
+            source = Path(tmp) / "ops-agent"
+            shutil.copyfile(ROOT / "chezmoi/dot_local/bin/executable_ops-agent", source)
             env = dict(os.environ, HOME=tmp, AGENT_TOOLS_LIB=str(LIB))
             env.pop("PYTHONPATH", None)
             result = subprocess.run([sys.executable, str(source), "--tool", "missing", "{}"], capture_output=True, text=True, env=env)

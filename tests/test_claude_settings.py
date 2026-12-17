@@ -78,10 +78,38 @@ class ClaudeSettingsTests(unittest.TestCase):
             self.assertFalse(any("log-thinking" in h["command"] for h in commands))
             self.assertTrue(
                 any(
-                    "/ai-tools/compress-old-cache" in h["command"] and h["async"]
+                    h["command"] == "$HOME/.local/bin/compress-old-cache" and h["async"]
                     for h in commands
                 )
             )
+
+    def test_former_ai_tools_paths_move_to_local_bin(self):
+        legacy = "$HOME/.local/bin/ai-tools/"
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "settings.json"
+            target.write_text(json.dumps({
+                "mcpServers": {"aws": {"command": legacy + "aws-mcp-server"}},
+                "hooks": {
+                    "Stop": [{"hooks": [{"command": legacy + "compress-old-cache"}]}],
+                    "PostToolUse": [
+                        {"matcher": "Bash", "hooks": [
+                            {"command": f'AGENT_NAME=claude bash "{legacy}log-bash.sh"'}]},
+                        {"matcher": "Bash", "hooks": [{"command": "/custom/ai-tools/log-bash.sh"}]},
+                    ],
+                },
+            }))
+            result = self.run_helper(target)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            data = json.loads(target.read_text())
+            self.assertNotIn(legacy, json.dumps(data).replace("\\", ""))
+            self.assertEqual(data["mcpServers"]["aws"]["command"], "$HOME/.local/bin/aws-mcp-server")
+            commands = [h["command"] for g in data["hooks"]["PostToolUse"]
+                        if g.get("matcher") == "Bash" for h in g["hooks"]]
+            self.assertEqual(sum("/.local/bin/log-bash.sh" in c for c in commands), 1)
+            self.assertIn("/custom/ai-tools/log-bash.sh", commands)
+            before = target.read_bytes()
+            self.assertEqual(self.run_helper(target).returncode, 0)
+            self.assertEqual(target.read_bytes(), before)
 
     def test_malformed_settings_remain_untouched(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -140,7 +168,7 @@ class ClaudeSettingsTests(unittest.TestCase):
                         {
                             "matcher": custom_matcher,
                             "hooks": [
-                                {"command": "$HOME/.local/bin/ai-tools/" + script}
+                                {"command": "$HOME/.local/bin/" + script}
                             ],
                         }
                     )
@@ -152,7 +180,7 @@ class ClaudeSettingsTests(unittest.TestCase):
                     any(
                         g.get("matcher") == expected_matcher
                         and any(
-                            "$HOME/.local/bin/ai-tools/" + script
+                            "$HOME/.local/bin/" + script
                             in h.get("command", "")
                             for h in g["hooks"]
                         )
@@ -161,7 +189,7 @@ class ClaudeSettingsTests(unittest.TestCase):
                 )
 
     def test_argument_collision_and_valid_managed_commands(self):
-        path = "$HOME/.local/bin/ai-tools/log-bash.sh"
+        path = "$HOME/.local/bin/log-bash.sh"
         cases = [
             (f"printf '%s' \"{path}\"", False),
             (f'"{path}"', True),

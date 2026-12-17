@@ -21,6 +21,8 @@
 # These reduce but do not eliminate leakage risk; treat the logs as sensitive.
 set -euo pipefail
 
+# Installed beside ~/.local/lib; tests may point elsewhere.
+: "${AGENT_TOOLS_SHELL_LIB:=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib/shell" && pwd)}"
 # shellcheck source=chezmoi/dot_local/lib/shell/agent-cache.bash
 source "$AGENT_TOOLS_SHELL_LIB/agent-cache.bash"
 # shellcheck source=chezmoi/dot_local/lib/shell/hook-log.bash
@@ -47,10 +49,9 @@ fi
 [[ -n "$src" && -f "$src" ]] || exit 0
 [[ -n "$sid" ]] || sid=$(basename "$src" .jsonl)
 
-log_dir=$(agent_cache_path "$HOME" "$agent")
-state_dir="$log_dir/.thinking-cursor"
-mkdir -p "$log_dir" "$state_dir"
-logfile="$log_dir/session_${sid}.log"
+logfile=$(agent_hook_session_log "$agent" "$sid")
+state_dir="${logfile%/*}/.thinking-cursor"
+mkdir -p "$state_dir"
 
 # Per-source line cursor: each hook fire processes only newly-appended lines.
 key=$(printf '%s' "$src" | cksum | cut -d' ' -f1)

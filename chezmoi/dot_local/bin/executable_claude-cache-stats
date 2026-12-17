@@ -19,22 +19,25 @@ set -euo pipefail
 LOG="${HOME}/.cache/claude/cache-stats.log"
 mkdir -p "${LOG:h}"
 
-command -v jq >/dev/null 2>&1 || { print -u2 "claude-cache-stats: jq not found"; exit 0; }
+command -v jq >/dev/null 2>&1 || {
+	print -u2 "claude-cache-stats: jq not found"
+	exit 0
+}
 
 transcript=""
 session_id=""
 hook_mode=0
 
 if [ -n "${1:-}" ]; then
-  transcript="$1"
+	transcript="$1"
 elif [ ! -t 0 ]; then
-  # stdin is not a tty -> assume SessionEnd hook JSON payload
-  payload="$(/bin/cat)"
-  if [ -n "$payload" ]; then
-    transcript="$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null || true)"
-    session_id="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null || true)"
-    hook_mode=1
-  fi
+	# stdin is not a tty -> assume SessionEnd hook JSON payload
+	payload="$(/bin/cat)"
+	if [ -n "$payload" ]; then
+		transcript="$(printf '%s' "$payload" | jq -r '.transcript_path // empty' 2>/dev/null || true)"
+		session_id="$(printf '%s' "$payload" | jq -r '.session_id // empty' 2>/dev/null || true)"
+		hook_mode=1
+	fi
 fi
 
 # Resolve the set of transcripts to read. A hook payload without a readable
@@ -42,18 +45,22 @@ fi
 # would record every session's usage under this one session id.
 typeset -a files
 if [ "$hook_mode" -eq 1 ] && { [ -z "$transcript" ] || [ ! -f "$transcript" ]; }; then
-  exit 0
+	exit 0
 fi
 if [ -n "$transcript" ] && [ -f "$transcript" ]; then
-  files=("$transcript")
+	files=("$transcript")
 else
-  files=(
-    "${HOME}/.config/claude/projects"/**/*.jsonl(N)
-    "${HOME}/.claude/projects"/**/*.jsonl(N)
-  )
+	files=(
+		"${HOME}/.config/claude/projects"/**/*.jsonl(N)
+		"${HOME}/.claude/projects"/**/*.jsonl(N)
+	)
 fi
 
-[ ${#files} -gt 0 ] || { [ "$hook_mode" -eq 1 ] && exit 0; print -u2 "claude-cache-stats: no transcripts found"; exit 0; }
+[ ${#files} -gt 0 ] || {
+	[ "$hook_mode" -eq 1 ] && exit 0
+	print -u2 "claude-cache-stats: no transcripts found"
+	exit 0
+}
 
 # Aggregate usage. read = cache hits, creation = cache writes, fresh = uncached.
 stats="$(/bin/cat -- "${files[@]}" 2>/dev/null | jq -s '
@@ -64,15 +71,15 @@ stats="$(/bin/cat -- "${files[@]}" 2>/dev/null | jq -s '
   | (([$u[].output_tokens]               | add) // 0) as $o
   | ($r + $c + $f) as $in
   | {read:$r, creation:$c, fresh:$f, output:$o, msgs:($u|length),
-     hit_pct: (if $in>0 then ($r/$in*1000|round)/10 else 0 end)}' )"
+     hit_pct: (if $in>0 then ($r/$in*1000|round)/10 else 0 end)}')"
 
 read -r r c f o msgs hit <<<"$(printf '%s' "$stats" | jq -r '"\(.read) \(.creation) \(.fresh) \(.output) \(.msgs) \(.hit_pct)"')"
 
 # Hook mode: append one compact line, stay silent on stdout.
 if [ "$hook_mode" -eq 1 ]; then
-  printf '%s session=%s msgs=%s hit=%s%% read=%s creation=%s fresh=%s\n' \
-    "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${session_id:-?}" "$msgs" "$hit" "$r" "$c" "$f" >> "$LOG"
-  exit 0
+	printf '%s session=%s msgs=%s hit=%s%% read=%s creation=%s fresh=%s\n' \
+		"$(date -u +%Y-%m-%dT%H:%M:%SZ)" "${session_id:-?}" "$msgs" "$hit" "$r" "$c" "$f" >>"$LOG"
+	exit 0
 fi
 
 # Manual mode: human-readable summary.

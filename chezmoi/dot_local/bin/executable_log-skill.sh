@@ -19,6 +19,8 @@
 # and are intentionally not logged here. Mirrors log-bash.sh.
 set -euo pipefail
 
+# Installed beside ~/.local/lib; tests may point elsewhere.
+: "${AGENT_TOOLS_SHELL_LIB:=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib/shell" && pwd)}"
 # shellcheck source=chezmoi/dot_local/lib/shell/agent-cache.bash
 source "$AGENT_TOOLS_SHELL_LIB/agent-cache.bash"
 # shellcheck source=chezmoi/dot_local/lib/shell/hook-log.bash
@@ -68,7 +70,5 @@ truncate_field() {
 	agent_hook_truncate "$data" "$max_chars" "... [truncated $((${#data} - max_chars)) of ${#data} chars — see agent transcript for full output]"
 }
 
-log_dir=$(agent_cache_path "$HOME" "$agent")
-logfile="$log_dir/session_${sid}.log"
-mkdir -p "$log_dir"
+logfile=$(agent_hook_session_log "$agent" "$sid")
 agent_hook_record skill ok "$cwd" "Skill ${skill:-?}${args:+ $args}" "$(truncate_field "$result")" "" | agent_hook_append "$logfile"

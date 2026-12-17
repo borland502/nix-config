@@ -52,15 +52,15 @@
     "sha256": "0c819182edaa2dee8f656c47166c10ae982e7b0479798d8267cec5286e346165"
   },
   "ai-tools/skills/sec-credentials/SKILL.md": {
-    "bytes": 7331,
-    "sha256": "61a498d34eab6455ce407989e60c3e15cb184744af7afba63eced69ce0e7f2a8"
+    "bytes": 7318,
+    "sha256": "1dab9d8b43bebf41a0a802d87e0a39a4067f1d07548d82f7bfa9ede932ac4c97"
   },
   "ai-tools/skills/sec-kion-credential-recovery/SKILL.md": {
     "bytes": 8044,
     "sha256": "f48c17c2725586f6575b31d9cd7a0c3b29716fc106b7a39d87ec0c6ffc5f6770"
   },
   "ai-tools/skills/sec-sops-encrypt/SKILL.md": {
-    "bytes": 6393,
-    "sha256": "078febbd8ec244e0b79026fc2bffff9000512ad934511faed27c41845c67fe67"
+    "bytes": 6390,
+    "sha256": "4cda2fc3125edc7c3dbf7fddb1adff89fef6a8f30470dcc29b281b192cfc3d6b"
   }
 }

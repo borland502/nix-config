@@ -20,6 +20,8 @@
 # non-empty, else `ok`. cache-scan relies on the `## [...] status=` header line.
 set -euo pipefail
 
+# Installed beside ~/.local/lib; tests may point elsewhere.
+: "${AGENT_TOOLS_SHELL_LIB:=$(cd -P -- "$(dirname -- "${BASH_SOURCE[0]}")/../lib/shell" && pwd)}"
 # shellcheck source=chezmoi/dot_local/lib/shell/agent-cache.bash
 source "$AGENT_TOOLS_SHELL_LIB/agent-cache.bash"
 # shellcheck source=chezmoi/dot_local/lib/shell/hook-log.bash
@@ -32,8 +34,8 @@ if printf '%s' "$input" | jq -e '.toolName' >/dev/null 2>&1; then
 	# Copilot postToolUse: toolArgs is a JSON string; result text is human-readable.
 	tool_name=$(printf '%s' "$input" | jq -r '.toolName // ""')
 	case "$tool_name" in
-		bash | run_in_terminal | functions.run_in_terminal) ;;
-		*) exit 0 ;;
+	bash | run_in_terminal | functions.run_in_terminal) ;;
+	*) exit 0 ;;
 	esac
 	cmd=$(printf '%s' "$input" | jq -r '
 		if (.toolArgs | type) == "string" then ((.toolArgs | fromjson | .command) // "")
@@ -99,7 +101,5 @@ truncate_field() {
 	agent_hook_truncate "$data" "$max_chars" "... [truncated $((${#data} - max_chars)) of ${#data} chars -- rerun with tee to a ~/.cache file for the full output]"
 }
 
-log_dir=$(agent_cache_path "$HOME" "$agent")
-logfile="$log_dir/session_${sid}.log"
-mkdir -p "$log_dir"
+logfile=$(agent_hook_session_log "$agent" "$sid")
 agent_hook_record bash "$status" "$cwd" "$cmd" "$(truncate_field "$stdout")" "$(truncate_field "$stderr")" | agent_hook_append "$logfile"
