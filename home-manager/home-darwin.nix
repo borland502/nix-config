@@ -320,6 +320,19 @@ in {
         fi
       '';
 
+      # Let workspace-write Codex commands update the cache-scan metadata index.
+      # Outside the writable roots, cache-scan cannot open it, so it reads the
+      # source logs and never refreshes the index. Appended only while
+      # config.toml has no [sandbox_workspace_write] table; if that table exists
+      # without this root, the step reports what to add and leaves the file alone.
+      ensureCodexIndexWritableRoot = lib.hm.dag.entryAfter ["ensureCodexApproveForMe"] ''
+        if [ ! -d "$HOME/.codex" ] || [ -L "$HOME/.codex" ]; then
+          AGENT_TOOLS_LIB=${agentToolsLib} ${pkgs.python3}/bin/python3 ${../scripts/merge-agent-capture-hooks.py} \
+            --codex-writable-root ${lib.escapeShellArg "${codexHome}/config.toml"} \
+            ${lib.escapeShellArg "${config.xdg.cacheHome}/agent-scan-index"}
+        fi
+      '';
+
       # Floating model tiers for Codex (scripts/resolve-model-tiers.py against
       # Codex's own live catalog, never below the lib/model-tiers.nix floors):
       # - config.toml `model`: seeded with the high tier when unset; a

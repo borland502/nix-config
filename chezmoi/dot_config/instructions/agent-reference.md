@@ -736,6 +736,11 @@ selected-record text caps only; record caps remain. `cache-scan --index-path`
 prints the private SQLite index location. The scanner uses source signatures,
 event metadata and script digests to narrow the files it needs to read.
 The original sources supply command text, outputs and conversation content.
+The `cache-scan-index` launchd agent (a systemd timer on Linux) refreshes the
+index nightly at 03:47. On darwin, Home Manager also adds the index directory
+to Codex's `sandbox_workspace_write.writable_roots`. A scan that cannot open
+the index prints `index unavailable; using fresh source evidence` and reads
+the sources directly.
 
 ## Linux sudo askpass
 

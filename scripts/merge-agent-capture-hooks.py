@@ -86,8 +86,33 @@ def seed_toml(original, values, guard_keys):
     return encoded
 
 
+def seed_writable_root(original, root):
+    """Append a [sandbox_workspace_write] table listing root; None means leave as is.
+
+    A table the user already wrote is never edited (tomllib cannot round-trip
+    it); when it lacks root, say what to add instead. Codex applies these roots
+    only under sandbox_mode = "workspace-write" with no permissions profile.
+    """
+    config = tomllib.loads(original.decode())
+    table = config.get("sandbox_workspace_write")
+    if table is not None:
+        roots = table.get("writable_roots", []) if isinstance(table, dict) else []
+        if root not in roots:
+            print(f"merge-agent-capture-hooks: add {json.dumps(root)} to "
+                  "sandbox_workspace_write.writable_roots to let sandboxed Codex "
+                  "commands update it", file=sys.stderr)
+        return None
+    separator = b"\n" if original.endswith(b"\n") else b"\n\n" if original else b""
+    encoded = original + separator + (
+        f"[sandbox_workspace_write]\nwritable_roots = {json.dumps([root])}\n"
+    ).encode()
+    tomllib.loads(encoded.decode())
+    return encoded
+
+
 def main():
-    mode = sys.argv[1] if sys.argv[1:2] in (["--codex-log-dir"], ["--codex-approve-for-me"]) else None
+    modes = (["--codex-log-dir"], ["--codex-approve-for-me"], ["--codex-writable-root"])
+    mode = sys.argv[1] if sys.argv[1:2] in modes else None
     if mode == "--codex-approve-for-me":
         (target,) = map(Path, sys.argv[2:])
     else:
@@ -98,6 +123,8 @@ def main():
     if mode:
         if mode == "--codex-log-dir":
             encoded = seed_toml(original, {"log_dir": str(source)}, ("log_dir",))
+        elif mode == "--codex-writable-root":
+            encoded = seed_writable_root(original, str(source))
         else:
             encoded = seed_toml(original, CODEX_APPROVE_FOR_ME, CODEX_PERMISSION_KEYS)
         if encoded is None:

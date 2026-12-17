@@ -75,14 +75,19 @@ duckdb -csv -c "
 
 ## Coverage and recovery
 
-The index reflects inputs visited by previous scans. Run the relevant scan
-before querying it, and apply the desired time window in SQL. A focused scan
+The index reflects inputs visited by previous scans. A nightly
+`cache-scan --audit --limit 0` job refreshes the last 30 days at 03:47. Run
+the relevant scan before querying it, and apply the desired time window in SQL. A focused scan
 can leave other sessions at their earlier refresh times. Paths, session IDs and
 timestamps can identify work, so keep exports private and share aggregates
 when possible. Commands, outputs and prompt text stay in the source logs.
 
 The first scan creates the index from retained source files. An existing
 `events.json` from older versions is left in place. When the database is
-unavailable, the scanner reads the source files directly. To rebuild a damaged
+unavailable, the scanner prints `index unavailable; using fresh source
+evidence` and reads the source files directly. A sandbox that cannot write to
+the index directory causes this. On darwin, Home Manager adds that directory to
+Codex's `sandbox_workspace_write.writable_roots`. If `config.toml` already has
+that table, activation reports the missing root and leaves the file unchanged. To rebuild a damaged
 index, stop scans, move `scan.sqlite3` and any matching SQLite journal, WAL
 and SHM files together into a private backup directory, then run the scan again.

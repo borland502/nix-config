@@ -153,6 +153,34 @@ class HookTests(unittest.TestCase):
             subprocess.run(command, check=True, capture_output=True)
             self.assertEqual(tomllib.loads(target.read_text()), preset)
 
+    def test_codex_writable_root_seeds_table_and_respects_user_table(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            target = Path(tmp) / "config.toml"
+            root = str(Path(tmp) / "agent scan index")
+            command = ["python3", str(MERGER), "--codex-writable-root", str(target), root]
+            original = 'sandbox_mode = "workspace-write"\n# user comment\n[projects."/some/project"]\ntrust_level = "trusted"'
+            target.write_text(original)
+            subprocess.run(command, check=True, capture_output=True)
+            first = target.read_text()
+            self.assertTrue(first.startswith(original))
+            config = tomllib.loads(first)
+            self.assertEqual(config["sandbox_workspace_write"]["writable_roots"], [root])
+            self.assertEqual(config["projects"]["/some/project"]["trust_level"], "trusted")
+            subprocess.run(command, check=True, capture_output=True)
+            self.assertEqual(target.read_text(), first)
+            # A table the user already wrote is never edited; a missing root is reported.
+            for table, reported in ((f'[sandbox_workspace_write]\nwritable_roots = ["{root}", "/other"]\n', False),
+                                    ('[sandbox_workspace_write]\nnetwork_access = true\n', True)):
+                with self.subTest(table=table):
+                    target.write_text(original + "\n" + table)
+                    result = subprocess.run(command, check=True, capture_output=True, text=True)
+                    self.assertEqual(target.read_text(), original + "\n" + table)
+                    self.assertEqual(root in result.stderr, reported, result.stderr)
+            target.write_text('invalid = [')
+            result = subprocess.run(command, capture_output=True)
+            self.assertNotEqual(result.returncode, 0)
+            self.assertEqual(target.read_text(), 'invalid = [')
+
 
 if __name__ == "__main__":
     unittest.main()
