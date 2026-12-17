@@ -48,6 +48,16 @@
   agentToolsLibraries = import ../lib/agent-tools-libraries.nix {inherit lib;};
   agentToolsLib = agentToolsLibraries.python;
   shellToolsLib = agentToolsLibraries.shell;
+  # Timer PATH for the nightly cache-scan index refresh. The login-shell PATH is
+  # unavailable to launchd/systemd, and without zstdcat the scan silently skips
+  # every zstd-archived log yet still exits 0.
+  cacheScanPath = "${lib.makeBinPath [pkgs.bash pkgs.coreutils pkgs.python3 pkgs.zstd]}:/usr/bin:/bin";
+  cacheScanEnvironment = {
+    HOME = homeDirectory;
+    XDG_CACHE_HOME = xdgCacheHome;
+    XDG_CONFIG_HOME = xdgConfigHome;
+    PATH = cacheScanPath;
+  };
   shellToolsNames = ["compress-old-cache" "log-bash.sh" "log-instructions.sh" "log-skill.sh" "log-thinking.sh"];
   shellToolsWrapper = n:
     pkgs.writeShellScript n ''
@@ -491,55 +501,106 @@ in {
         StandardErrorPath = "${xdgCacheHome}/compress-old-cache.launchd.log";
       };
     };
+    # Nightly refresh of the cache-scan metadata index. The index is otherwise
+    # refreshed only by interactive scans, and sandboxed agents may be unable to
+    # write it. Runs half an hour after compress-old-cache so newly archived
+    # logs are indexed under their .zst names. --limit 0 prints only counts,
+    # which nobody reads here, so stdout is discarded; errors are logged.
+    cache-scan-index = lib.mkIf pkgs.stdenv.isDarwin {
+      enable = true;
+      config = {
+        ProgramArguments = ["${xdgBinHome}/cache-scan" "--audit" "--limit" "0"];
+        EnvironmentVariables = cacheScanEnvironment;
+        StartCalendarInterval = [
+          {
+            Hour = 3;
+            Minute = 47;
+          }
+        ];
+        ProcessType = "Background";
+        StandardOutPath = "/dev/null";
+        StandardErrorPath = "${xdgCacheHome}/cache-scan-index.launchd.log";
+        Umask = 63;
+      };
+    };
   };
 
   systemd.user = lib.mkIf pkgs.stdenv.isLinux {
-    services.agent-cache-capture = {
-      Unit = {
-        Description = "Mirror native agent transcripts and artifacts into the cache";
-        ConditionFileIsExecutable = "${xdgBinHome}/ai-tools/agent-cache-capture";
+    services = {
+      agent-cache-capture = {
+        Unit = {
+          Description = "Mirror native agent transcripts and artifacts into the cache";
+          ConditionFileIsExecutable = "${xdgBinHome}/ai-tools/agent-cache-capture";
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${pkgs.python3}/bin/python3 ${xdgBinHome}/ai-tools/agent-cache-capture --reconcile";
+          Environment = ["HOME=${homeDirectory}" "XDG_CACHE_HOME=${xdgCacheHome}" "XDG_CONFIG_HOME=${xdgConfigHome}"];
+          StandardOutput = "append:${xdgCacheHome}/copilot/agent-capture-timer.log";
+          StandardError = "append:${xdgCacheHome}/copilot/agent-capture-timer.log";
+          UMask = "0077";
+        };
       };
-      Service = {
-        Type = "oneshot";
-        ExecStart = "${pkgs.python3}/bin/python3 ${xdgBinHome}/ai-tools/agent-cache-capture --reconcile";
-        Environment = ["HOME=${homeDirectory}" "XDG_CACHE_HOME=${xdgCacheHome}" "XDG_CONFIG_HOME=${xdgConfigHome}"];
-        StandardOutput = "append:${xdgCacheHome}/copilot/agent-capture-timer.log";
-        StandardError = "append:${xdgCacheHome}/copilot/agent-capture-timer.log";
-        UMask = "0077";
+      compress-old-cache = {
+        Unit = {
+          Description = "Compress old agent cache files with zstd";
+          # ExecStart is a $HOME path, not a store path, so systemd has no
+          # dependency on the thing it runs and would just fail if it were
+          # missing. Home Manager's own linkGeneration deploys this one, so it is
+          # normally present — but the unit should still stand down cleanly rather
+          # than log a failure on a host mid-provision. Same guard, same reason as
+          # modules/gdrive-sync.nix.
+          ConditionFileIsExecutable = "${xdgBinHome}/ai-tools/compress-old-cache";
+        };
+        Service = {
+          Type = "oneshot";
+          Environment = "AGENT_NAME=copilot";
+          ExecStart = "${xdgBinHome}/ai-tools/compress-old-cache";
+        };
+      };
+      # Same job as launchd.agents.cache-scan-index above.
+      cache-scan-index = {
+        Unit = {
+          Description = "Refresh the cache-scan metadata index";
+          # chezmoi, not Home Manager, deploys cache-scan; stand down cleanly on
+          # a host where it has not been applied yet.
+          ConditionFileIsExecutable = "${xdgBinHome}/cache-scan";
+        };
+        Service = {
+          Type = "oneshot";
+          ExecStart = "${xdgBinHome}/cache-scan --audit --limit 0";
+          Environment = lib.mapAttrsToList (name: value: "${name}=${value}") cacheScanEnvironment;
+          StandardOutput = "null";
+          StandardError = "append:${xdgCacheHome}/cache-scan-index.log";
+          UMask = "0077";
+        };
       };
     };
-    timers.agent-cache-capture = {
-      Unit.Description = "Reconcile agent capture every fifteen minutes";
-      Timer = {
-        OnBootSec = "2m";
-        OnUnitInactiveSec = "15m";
+    timers = {
+      agent-cache-capture = {
+        Unit.Description = "Reconcile agent capture every fifteen minutes";
+        Timer = {
+          OnBootSec = "2m";
+          OnUnitInactiveSec = "15m";
+        };
+        Install.WantedBy = ["timers.target"];
       };
-      Install.WantedBy = ["timers.target"];
-    };
-    services.compress-old-cache = {
-      Unit = {
-        Description = "Compress old agent cache files with zstd";
-        # ExecStart is a $HOME path, not a store path, so systemd has no
-        # dependency on the thing it runs and would just fail if it were
-        # missing. Home Manager's own linkGeneration deploys this one, so it is
-        # normally present — but the unit should still stand down cleanly rather
-        # than log a failure on a host mid-provision. Same guard, same reason as
-        # modules/gdrive-sync.nix.
-        ConditionFileIsExecutable = "${xdgBinHome}/ai-tools/compress-old-cache";
+      compress-old-cache = {
+        Unit.Description = "Daily compression of old agent cache files";
+        Timer = {
+          OnCalendar = "*-*-* 03:17:00";
+          Persistent = true;
+        };
+        Install.WantedBy = ["timers.target"];
       };
-      Service = {
-        Type = "oneshot";
-        Environment = "AGENT_NAME=copilot";
-        ExecStart = "${xdgBinHome}/ai-tools/compress-old-cache";
+      cache-scan-index = {
+        Unit.Description = "Nightly cache-scan metadata index refresh";
+        Timer = {
+          OnCalendar = "*-*-* 03:47:00";
+          Persistent = true;
+        };
+        Install.WantedBy = ["timers.target"];
       };
-    };
-    timers.compress-old-cache = {
-      Unit.Description = "Daily compression of old agent cache files";
-      Timer = {
-        OnCalendar = "*-*-* 03:17:00";
-        Persistent = true;
-      };
-      Install.WantedBy = ["timers.target"];
     };
     # No kion-aws-refresh unit here on purpose: Kion credentials are only used
     # from the darwin host, and the launchd.agents.kion-aws-refresh above
