@@ -115,6 +115,15 @@ in {
         source = ../../ai-tools/git-hooks/commit-msg;
         executable = true;
       };
+      # Global post-checkout hook: after `git worktree add` or a branch switch,
+      # direnv-allow-worktree approves the linked worktree's .envrc only when it
+      # is byte-identical to the main checkout's approved copy and the default
+      # branch's committed copy. Never blocks a checkout. Shadowed the same way
+      # as commit-msg; this repo's .githooks/post-checkout delegates back here.
+      "git/hooks/post-checkout" = {
+        source = ../../ai-tools/git-hooks/post-checkout;
+        executable = true;
+      };
       # Automation scripts not meant for manual invocation live under
       # ~/.local/bin/ai-tools/ (deployed by home-manager from the top-level
       # ai-tools/scripts/ source — see home.file below); only the Copilot hook

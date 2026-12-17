@@ -1,0 +1,24 @@
+#!/usr/bin/env sh
+# Global post-checkout hook: after `git worktree add` or a branch switch,
+# approve the linked worktree's .envrc for direnv when it matches the main
+# checkout's approved .envrc and the default branch (direnv-allow-worktree).
+# home-manager deploys this to ~/.config/git/hooks/post-checkout; this
+# repository's .githooks/post-checkout delegates here.
+#
+# Never blocks a checkout: a missing helper or a refusal only prints a note.
+
+# $3 is 1 for a branch checkout, 0 for a file checkout.
+[ "${3:-0}" = 1 ] || exit 0
+
+helper=${DIRENV_ALLOW_WORKTREE:-}
+if [ -z "$helper" ]; then
+	helper=$(command -v direnv-allow-worktree 2>/dev/null) || helper="$HOME/.local/bin/direnv-allow-worktree"
+fi
+[ -f "$helper" ] || exit 0
+
+if [ -x "$helper" ]; then
+	"$helper" --hook || true
+else
+	bash "$helper" --hook || true
+fi
+exit 0
