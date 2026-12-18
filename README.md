@@ -111,7 +111,14 @@ application context.
 
 Home Manager sets Visual Studio Code as Finder's default for Markdown
 (`.md`, `.markdown`), Python (`.py`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`),
-TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`), Java (`.java`) and Go (`.go`).
+TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`), Java (`.java`), Go (`.go`) and
+shell scripts (`.sh`, `.zsh`, `.bash`, `.ksh`, `.csh`, `.tcsh` and `.fish`).
+Terminal still handles double-clickable `.command` launchers.
+
+Structured documents also open in VS Code. These include property lists
+(`.plist`), XML (`.xml`), JSON (`.json`) and common variants (`.jsonc`,
+`.json5`, `.jsonl`, `.jsonlines`, `.ndjson`, `.jsonld`, `.geojson`,
+`.topojson`, `.jsonseq` and `.json-seq`).
 
 Finder can classify TypeScript files as MPEG transport streams. The
 association deliberately covers these types too. This opens `.m2ts` files
