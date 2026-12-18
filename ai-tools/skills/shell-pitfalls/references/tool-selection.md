@@ -27,9 +27,13 @@ Inspect `type -a TOOL` for aliases, shims and multiple candidates. Check
 the resolved paths and versions before execution. A first PATH hit can be
 a lower-priority provider. Avoid changing the global PATH or shell profile.
 
-The following Bash and zsh example locates a binary for a common unpinned
-case. Pass extra absolute candidates for custom profiles, trusted project
-environments or versioned formulae. For example, use
+For a trusted, project-pinned environment, verify its base interpreter
+and dependencies and use its own absolute invocation path directly, e.g.
+`PYTHON_BIN="$PWD/.venv/bin/python3"`. This preserves the environment
+even with `venv --copies`. Skip the host resolver for these pins.
+
+The following Bash and zsh example covers unpinned tools. Pass extra
+absolute candidates for custom profiles or versioned formulae. For example, use
 `brew --prefix --installed python` to check an unlinked formula and inspect
 its bin directory. Make sure the selected version meets the task's needs
 before using it. If it does not, check the next compatible candidate.
@@ -64,13 +68,13 @@ resolve_host_tool() {
   for candidate in "$@" \
     "/etc/profiles/per-user/$(id -un)/bin/$tool" \
     "$HOME/.nix-profile/bin/$tool" "/run/current-system/sw/bin/$tool" \
-    "/usr/bin/$tool" "/bin/$tool"; do
+    "/usr/bin/$tool" "/bin/$tool" "/usr/sbin/$tool" "/sbin/$tool"; do
     case "$candidate" in /*) ;; *) continue ;; esac
     [ -x "$candidate" ] && [ -f "$candidate" ] || continue
     resolved=$(realpath "$candidate") || continue
     case "$resolved" in
       /nix/store/*) printf '%s\n' "$candidate"; return ;;
-      /usr/bin/*|/bin/*) [ -n "$system_choice" ] || system_choice=$candidate ;;
+      /usr/bin/*|/bin/*|/usr/sbin/*|/sbin/*) [ -n "$system_choice" ] || system_choice=$candidate ;;
     esac
   done
   [ -n "$system_choice" ] || return 1
@@ -84,10 +88,31 @@ PYTHON_BIN=$(resolve_host_tool python3) && "$PYTHON_BIN" --version
 
 Use the selection and the command in the same shell. Stop if resolution
 fails. `PYTHON_BIN` denotes the verified absolute path. Use it for scripts,
-tests and validators. For `env python3` children, scope PATH to the command,
-for example `PATH="${PYTHON_BIN%/*}:$PATH" task check:agent-tools`. Check
-for wrappers that reset PATH or set their own interpreter. Verify the
-child's interpreter before trusting results.
+tests and validators. For `env python3` children, scope PATH to the command.
+For a versioned executable like `python3.13`, create a private launcher
+named `python3` that invokes the selected path exactly. Check for wrappers
+that reset PATH or set their own interpreter.
+
+```bash
+with_selected_python() (
+  case "$PYTHON_BIN" in /*) ;; *) return 1 ;; esac
+  [ -x "$PYTHON_BIN" ] && [ -f "$PYTHON_BIN" ] || return 1
+  case "$PYTHON_BIN" in
+    */python3) python_dir=${PYTHON_BIN%/*} ;;
+    *)
+      python_dir=$(mktemp -d "${TMPDIR:-/tmp}/python-bin.XXXXXXXX") || return 1
+      trap 'rm -f "$python_dir/python3"; rmdir "$python_dir"' EXIT
+      export PYTHON_BIN
+      printf '%s\n' '#!/bin/sh' 'exec "$PYTHON_BIN" "$@"' > "$python_dir/python3" || return 1
+      chmod 700 "$python_dir/python3" || return 1
+      ;;
+  esac
+  PATH="$python_dir:$PATH" "$@"
+)
+with_selected_python task check:agent-tools
+```
+
+Verify the child's interpreter before trusting results.
 
 - Keep project dependencies isolated. Verify a virtual environment's base
   interpreter before using it. To create a separate one when needed, use
