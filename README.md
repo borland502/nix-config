@@ -370,6 +370,25 @@ Claude uses the format and shell-guidance hooks. Codex and Copilot don't
 necessarily provide equivalent behavior. Use `/reconcile-audit` to inspect
 upstream skill drift before requesting a re-sync.
 
+### Drizzle ORM
+
+The [Drizzle ORM skill](ai-tools/skills/drizzle-orm/SKILL.md) covers schema
+and query changes, driver behavior and upgrades. It checks the owning
+workspace's versions and uses matching [Drizzle Kit guidance](https://orm.drizzle.team/docs/drizzle-kit-skills)
+when the installed package provides it. The [style guide](ai-tools/skills/drizzle-orm/references/style.md)
+covers TypeScript formatting with Prettier, tagged SQL and Drizzle ESLint rules.
+
+The [Drizzle reviewer](ai-tools/agents/drizzle-reviewer.agent.md) reviews
+diffs and test evidence without connecting to a database. For example, ask
+it to trace existing rows through a column rename and check whether a scoped
+update and its audit entry share a transaction. The
+[migration guide](ai-tools/skills/drizzle-orm/references/migrations.md)
+distinguishes local history checks from testing an upgrade on populated data.
+When [dbmate](ai-tools/skills/dbmate/SKILL.md) owns the migrations, use it
+for SQL versions, upgrades and recovery. Keep Drizzle mappings and queries
+aligned with the database. A TypeScript-only alias can leave the database
+unchanged. These tools add no credentials, automatic hooks or database clients.
+
 ### MCP tools and skill evaluations
 
 [Serena](https://github.com/oraios/serena) supplies symbol lookup, references,
