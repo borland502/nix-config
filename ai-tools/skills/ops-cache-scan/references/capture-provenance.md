@@ -18,7 +18,9 @@ Claude and Copilot have dedicated tool-failure hooks; Codex failure evidence
 comes from native transcripts. A user timer reconciles native transcripts,
 logs, tool results and session artifacts every fifteen minutes into
 `agent-capture/capture/<agent>/`, with provenance in `agent-capture/manifests/`.
-The collector uses local Python only: no model calls or model credits.
+The collector runs locally without model calls or credits. Keep the
+service's interpreter pin and follow [tool selection](../../shell-pitfalls/references/tool-selection.md)
+for offline tests.
 
 `cache-scan --audit` and `--transcript` read the mirrored transcripts even when
 their originals are gone. Prompts and errors from all three agents work without

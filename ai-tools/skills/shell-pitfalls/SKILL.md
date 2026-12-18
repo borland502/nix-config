@@ -1,6 +1,6 @@
 ---
 name: shell-pitfalls
-description: Use when constructing shell commands with globs, URL queries, multi-field records or long-running jobs, or diagnosing quoting, alias, environment, GNU/BSD flag or zsh expansion failures.
+description: Use when constructing shell commands with globs, URL queries, multi-field records or long-running jobs, selecting tools or Python interpreters, or diagnosing quoting, alias, environment, GNU/BSD flag or zsh expansion failures.
 ---
 
 # Shell pitfalls
@@ -16,6 +16,10 @@ shell behavior.
 
 - Run project commands through `direnv exec ROOT COMMAND` when an allowed
   ancestor `.envrc` exists. A working directory or login shell does not load it.
+- For unpinned tools, prefer Linuxbrew/Homebrew, then Nix, then the system.
+  Follow [tool selection](references/tool-selection.md) inside the approved
+  environment. For Python, set `PYTHON_BIN` to the verified absolute path.
+  Keep child processes, virtual environments and uv on that interpreter.
 - Use explicit absolute working directories for every tool invocation; `cd`
   does not persist across calls. Validate substituted paths, IDs and ARNs are
   nonempty before passing them onward.
@@ -56,8 +60,8 @@ characters or with nested escaped quotes must be file-backed on its first run;
 use [gh-graphql-jq-pipelines](../gh-graphql-jq-pipelines/SKILL.md).
 
 Validate HTTP success and content before jq; use `jq -e` for required values.
-Prefer installed structured-data CLIs or the project environment over importing
-third-party modules into bare Nix Python/Node. Use the harness's bounded job wait
+Use packaged CLIs or a compatible environment with the required modules.
+Use the harness's bounded job wait
 or a purpose-built monitor such as `monitor-gh-run`, keeping updates possible;
 do not busy-spin or put a long foreground sleep before another check.
 

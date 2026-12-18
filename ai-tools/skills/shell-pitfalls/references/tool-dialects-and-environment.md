@@ -85,6 +85,8 @@ f() { local PATH="$PATH"; export PATH; PATH="/extra:$PATH"; … }
 dies with `error: tool 'python3' not found`. That is not a missing interpreter
 — with no PATH in the environment, `env` falls back to the system default path
 and reaches macOS's `/usr/bin/python3` xcrun shim, which emits that message.
+Restore the exported PATH and verify [the Python interpreter](tool-selection.md) in the child.
+A populated PATH can still put the system interpreter first.
 
 This bit [chezmoi/dot_local/lib/kion-aws-cache](../../../../chezmoi/dot_local/lib/kion-aws-cache):
 its PATH-hardening block opened with `local PATH="$PATH"`, which broke every

@@ -138,8 +138,9 @@ confluence_curl -X PUT \
   "$CONFLUENCE_URL/rest/api/content/PAGE_ID"
 ```
 
-For payloads this size, write a small Python/shell script under
-`~/.cache/claude` instead of inlining the JSON in the command string.
+For payloads this size, use a file-backed script in the active agent's
+cache. For Python, [resolve the interpreter](../../shell-pitfalls/references/tool-selection.md)
+and run the script with `"$PYTHON_BIN"`.
 
 ## Creating a Fresh Token
 
@@ -161,6 +162,6 @@ Standalone instances — NOT id.atlassian.com:
 | `404` on `/rest/api/3/...` | Cloud API version against a standalone instance | Use `/rest/api/2` |
 | `400` posting a comment | ADF document body sent to Server/DC | Body is a plain string: `{"body": "text"}` |
 | `404` on Confluence `/move` or `/api/v2/pages` | Cloud-only endpoints | Use `PUT /rest/api/content/{id}` with `ancestors` + version bump |
-| `spawn uvx ENOENT` | IDE cannot find `uvx` on PATH | Use full path (e.g., `~/.local/bin/uvx`) or set PATH in `~/.zprofile` |
+| `spawn uvx ENOENT` | IDE cannot find `uvx` on PATH | Set the selected uvx and Python paths in the [MCP configuration](mcp-option.md) |
 | Connection timeout | Network/VPN issue | Check VPN connection and firewall rules |
 | `Connection reset by peer` | VPN-path flakiness (transient; recurs in bursts) | Retry the same request 2-3x with short backoff (`sleep 2`, `sleep 5`) before re-diagnosing; prefer direct REST with the token over CLI wrappers (standing rule) |

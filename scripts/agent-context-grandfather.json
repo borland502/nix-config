@@ -7,17 +7,9 @@
     "bytes": 10851,
     "sha256": "8142045eb44d333cd2c6785ff2f06fab046154c62de0cd68949c874141a08ce5"
   },
-  "ai-tools/skills/flow-writing-plans/SKILL.md": {
-    "bytes": 7859,
-    "sha256": "87adad26a6e11ea84bee0920a062ca500b2b11c09ac77b86388b3e77623a7d76"
-  },
   "ai-tools/skills/gh-graphql-jq-pipelines/SKILL.md": {
     "bytes": 5739,
     "sha256": "de477e1b54b8b1abf9146a3b10e427c410adc37d7c3102f5ccd8a9ba753c8c1c"
-  },
-  "ai-tools/skills/git-finish-branch/SKILL.md": {
-    "bytes": 7791,
-    "sha256": "411a2fc7a2e5faa225f19b7ffae8955cc626d696fd3e6aff0688146f16061632"
   },
   "ai-tools/skills/git-receive-review/SKILL.md": {
     "bytes": 6379,
@@ -50,10 +42,6 @@
   "ai-tools/skills/ops-nix-pitfalls/SKILL.md": {
     "bytes": 7024,
     "sha256": "0c819182edaa2dee8f656c47166c10ae982e7b0479798d8267cec5286e346165"
-  },
-  "ai-tools/skills/sec-credentials/SKILL.md": {
-    "bytes": 7318,
-    "sha256": "1dab9d8b43bebf41a0a802d87e0a39a4067f1d07548d82f7bfa9ede932ac4c97"
   },
   "ai-tools/skills/sec-kion-credential-recovery/SKILL.md": {
     "bytes": 8044,

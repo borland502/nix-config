@@ -85,10 +85,11 @@ read that file on demand instead of asking the user.
 
 ## Shared Tooling Defaults
 
-- Managed hosts carry the shared package set from home-manager/common.nix
-  (git, gh, go, python3, bun, docker, awscli2, jq, tmux, and many more — full
-  list in agent-reference.md). Verify with `command -v` when portability
-  matters; the set is filtered by host support.
+- Managed hosts share packages from home-manager/common.nix. See
+  agent-reference.md for the list. Check availability with `command -v`.
+- For tools such as `python3`, prefer Linuxbrew/Homebrew, then Nix, then
+  system tools. Check compatibility and respect explicit project pins.
+  See shell-pitfalls for resolution, child processes and bootstrapping.
 - **Default to the modern tool; the legacy one is the exception, not the
   habit.** Reaching for `grep`/`find`/`cat`/`sed` out of reflex is the most
   common avoidable inefficiency here:
