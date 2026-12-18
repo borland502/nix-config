@@ -16,6 +16,7 @@ sensitive source. Redact excerpts and never paste whole sessions by default.
 | --- | --- |
 | Recent activity or today's handoff | `cache-scan` or `cache-scan --date YYYY-MM-DD` |
 | Resume a known session | `cache-scan --session ID --transcript` |
+| Search past requests or files | `cache-scan --history search WORDS` |
 | Investigate a failing tool | `cache-scan --session ID --transcript` |
 | Exact prior edits | `cache-scan --session ID --diffs` |
 | Recurring patterns | `cache-scan --classify --days N` |

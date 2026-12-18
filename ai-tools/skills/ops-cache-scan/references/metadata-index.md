@@ -8,6 +8,64 @@ scan. It defaults to `$XDG_CACHE_HOME/agent-scan-index/scan.sqlite3`, with
 Use `cache-scan --audit --limit 0` to refresh the index and print counts
 without command or path examples.
 
+## Search retained history
+
+Use `cache-scan --history stats` to check the last refresh and coverage.
+Run `cache-scan --history refresh` for a new snapshot. The standard nightly
+`cache-scan --audit --limit 0` also refreshes history. This separate
+`history.sqlite3` lives beside `scan.sqlite3`. Its refresh has no date cutoff
+and reuses unchanged sources. Searches use the last completed snapshot.
+
+```sh
+cache-scan --history search --kind request --oldest --limit 5
+cache-scan --history search review --kind request --with-answer
+cache-scan --history search --agent claude --kind message --with-answer
+cache-scan --history search handoff --kind document
+cache-scan --history search --session PREFIX --json
+```
+
+Search matches every supplied word in the same record, ignoring case and
+splitting punctuation. Add `--on YYYY-MM-DD` or `--year YYYY` for local dates.
+The default returns ten recent source locations. Use `--count` for totals.
+JSON Lines include source lines and byte offsets. Only use `--preview` for
+a focused lookup. It reads private text from matching source lines, checks
+the indexed fingerprint and displays at most 180 characters per message.
+Avoid printing previews to public logs.
+
+- `request` covers Claude input history with native fallback for missing
+  sessions, top-level Codex user messages and Copilot user events after
+  removing known automated senders. Slash commands are separate.
+- `message` includes additional Claude transcript records. `input` contains
+  Codex input history. These can overlap requests. Keep counts separate.
+- `answer` and `edit` locate recorded replies and successful file edits.
+  `--with-answer` returns the next recorded answer in the same session and
+  turn when those identifiers are available. For Claude, use `--kind message`
+  for native parent links when input history has no turn information.
+- `document`, `script`, `log` and `file` search retained artifact paths,
+  including archived names. File dates are modification times, which may
+  predate local activity. A script path is not evidence of execution.
+
+The index stores paths, identifiers, timestamps and keyed word fingerprints.
+Keep `history.sqlite3` with its private `history.key` and encrypt backups.
+See `sync-to-gdrive` in `~/.config/instructions/agent-reference.md` for
+recovery and checksum verification. To rebuild, stop scans and move the pair
+plus any matching SQLite journal files to a private directory before refreshing.
+The original logs supply message text. Use the existing evidence modes for
+failure analysis.
+
+### Search across machines
+
+Run `cache-scan --history search WORD --include-snapshot DIR` with a verified
+snapshot directory. Repeat the flag for additional snapshots. Each must have
+a private directory (0700) and files (0600). The local index stays active and
+refreshes independently. Restored indexes open read-only. The query uses
+each index's key and applies ordering and limits to the combined hits.
+
+Results list the source indexes. Identical record fingerprints with the same
+key count once. Different keys can represent the same request, so counts
+across independent installations can overlap. Restored paths are references
+to the original computer. Only local hits can show previews.
+
 ## Find recurring scripts
 
 ```sh

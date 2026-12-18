@@ -41,6 +41,7 @@ usage() {
 Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
                   [--json|--evidence] [-t|--transcript] [--diffs] [--classify] [--audit|--scripts] [-v|--verbose]
        cache-scan --index-path
+       cache-scan --history {refresh,stats,search} [options]
 
   --days N         Look back N days by file mtime (default: 2; 21 with
                    --classify)
@@ -66,6 +67,8 @@ Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
                    Skips logs and transcripts. Use --days (default: 30),
                    --date, or --limit to narrow the inventory.
       --index-path Print the SQLite metadata index path and exit without scanning.
+      --history    Search retained requests, answers, file edits and artifact paths.
+                   Run --history refresh once, then --history search --help.
       --json       Machine evidence with source lines; output/command capped at 2000 chars
       --evidence   Alias for --json; --limit caps each native/hook/heuristic array
                    to its newest N records (0 emits none); totals/omitted counts remain
@@ -106,6 +109,13 @@ json=0
 full_output=0
 argument_count=$#
 index_path_only=0
+history_mode=0
+if [[ ${1:-} == --history ]]; then
+	history_mode=1
+	shift
+	history_args=("$@")
+	set --
+fi
 
 while [[ $# -gt 0 ]]; do
 	case "$1" in
@@ -224,6 +234,9 @@ py="$(find_python)" || {
 
 # Use the same configured roots as native, classify and audit scanning.
 scan_lib="$(cd -- "$(dirname -- "$0")/../lib" && pwd)/cache_scan.py"
+if ((history_mode)); then
+	exec "$py" "${scan_lib%/*}/cache_history.py" "${history_args[@]}"
+fi
 if ((index_path_only)); then
 	exec "$py" "$scan_lib" index-path "$days" "$limit" "$date_filter" "$session"
 fi
@@ -244,6 +257,13 @@ if ((classify)); then
 	exec "$py" "$scan_lib" classify "$days" "$limit" "$date_filter" "$session"
 fi
 if ((audit)); then
+	# The nightly job uses an unfiltered, counts-only audit on every host.
+	if ((limit == 0 && days_set == 0)) && [[ -z $session && -z $date_filter ]]; then
+		"$py" "$scan_lib" audit "$days" "$limit" "$date_filter" "$session"
+		"$py" "${scan_lib%/*}/cache_history.py" refresh >/dev/null ||
+			echo "cache-scan: history refresh unavailable" >&2
+		exit 0
+	fi
 	exec "$py" "$scan_lib" audit "$days" "$limit" "$date_filter" "$session"
 fi
 mapfile -t roots < <("$py" "$scan_lib" roots "$days" "$limit" "$date_filter" "$session")
