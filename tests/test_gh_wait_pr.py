@@ -79,7 +79,7 @@ repo = data["repo"]
 trace = Path("trace")
 with trace.open("a") as stream:
     stream.write(" ".join(argv) + "\n")
-count = trace.read_text().count(" ".join(argv))
+count = trace.read_text().splitlines().count(" ".join(argv))
 if count <= data.get("failures", 0) and argv[0] == data.get("command"):
     sys.exit(data["failure"])
 if argv[:3] == ["pr", "view", "12"] and argv[argv.index("--repo") + 1] == repo:
@@ -91,7 +91,8 @@ elif argv[:3] == ["api", "--method", "GET"]:
     endpoint = argv[-1].split("?")[0]
     assert endpoint.startswith("repos/" + repo + "/")
     assert ("--allow-escape-sequences" in argv) == endpoint.endswith("/logs")
-    value = data[endpoint[len("repos/" + repo + "/"):]]
+    key = endpoint[len("repos/" + repo + "/"):]
+    value = data.get(f"{key}#{count}", data[key])
     if isinstance(value, list):
         assert "--paginate" in argv and "--slurp" in argv
     print(value if isinstance(value, str) else json.dumps(value))
@@ -328,6 +329,35 @@ else:
         self.assertEqual(self.run_pr().returncode, 1)
         self.revision(SHA, [], [{"context": "test", "state": "success"}] * 2)
         self.assertEqual(self.run_pr().returncode, 1)
+
+    def test_waits_for_matching_workflows_even_when_all_checks_succeeded(self):
+        for key, status in (
+            ("actions/runs/10#1", "in_progress"),
+            ("actions/runs/12#2", "queued"),
+        ):
+            with self.subTest(key=key):
+                self.fixture = {}
+                self.nix("success")
+                run = self.fixture[key.split("#")[0]]
+                self.fixture[key] = dict(run, status=status, conclusion=None)
+                result = self.run_pr(repo=NIX, timeout=8)
+                self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+                self.assertIn(status, result.stdout)
+                self.assertEqual(self.trace.read_text().count("/check-runs"), 2)
+
+    def test_rejects_inconsistent_pending_workflow_evidence(self):
+        for change in (
+            {"head_sha": NEXT},
+            {"display_title": "other PR"},
+            {"status": "unknown"},
+            {"conclusion": "success"},
+        ):
+            with self.subTest(change=change):
+                self.nix("success")
+                run = self.fixture["actions/runs/12"]
+                run.update(status="queued", conclusion=None)
+                run.update(change)
+                self.assertEqual(self.run_pr(repo=NIX).returncode, 1)
 
     def test_partial_rerun_retains_earlier_successes_on_the_same_revision(self):
         self.nix()

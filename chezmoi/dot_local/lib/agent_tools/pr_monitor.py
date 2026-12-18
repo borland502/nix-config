@@ -132,13 +132,14 @@ def job_ids(check):
     return tuple(map(int, match.groups()))
 
 
-def verify_workflow(api, sha, checks, workflow):
-    """Bind all expected checks to jobs in one PR workflow on this revision."""
-    path, names = WORKFLOWS[workflow]
-    run_id, _ = job_ids(checks[names[0]])
+class WorkflowPending(Exception):
+    """The workflow is still running despite terminal check runs."""
+
+
+def workflow_record(api, sha, workflow, run_id, previous=None):
+    path, _ = WORKFLOWS[workflow]
     record = api.api(f"actions/runs/{run_id}")
-    # GitHub can surface a custom run-name as the workflow name. The worker
-    # title is independently bound to this PR event in verify_nix.
+    # The worker can use its verified PR event title as its workflow name.
     names_allowed = {workflow}
     if path == gate.WORKFLOW:
         names_allowed.add(record["display_title"])
@@ -151,10 +152,35 @@ def verify_workflow(api, sha, checks, workflow):
         or record["event"] != "pull_request"
         or type(attempt) is not int
         or attempt < 1
-        or record["status"] != "completed"
-        or (path != gate.WORKFLOW and record["conclusion"] != "success")
+    ):
+        raise ValueError(f"{workflow} does not match the PR workflow")
+    if path == gate.WORKFLOW and not re.fullmatch(
+        rf"Darwin pull_request refs/pull/{api.number}/merge [0-9a-f]{{40}} "
+        r"(?:opened|reopened|synchronize) \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ",
+        record["display_title"],
+    ):
+        raise ValueError("Darwin worker does not match this PR event")
+    if previous and (
+        record["display_title"] != previous["display_title"]
+        or attempt < previous["run_attempt"]
+    ):
+        raise ValueError("Darwin worker title changed or attempt regressed")
+    status = record["status"]
+    if status in PENDING and record["conclusion"] is None:
+        raise WorkflowPending(f"{workflow}: {status}")
+    if status != "completed" or (
+        path != gate.WORKFLOW and record["conclusion"] != "success"
     ):
         raise ValueError(f"{workflow} does not match the completed PR workflow")
+    return record
+
+
+def verify_workflow(api, sha, checks, workflow):
+    """Bind all expected checks to jobs in one PR workflow on this revision."""
+    _, names = WORKFLOWS[workflow]
+    run_id, _ = job_ids(checks[names[0]])
+    record = workflow_record(api, sha, workflow, run_id)
+    attempt = record["run_attempt"]
     jobs = api.rows(f"actions/runs/{run_id}/attempts/{attempt}/jobs", "jobs")
     by_name = {job["name"]: job for job in jobs}
     if not jobs or len(by_name) != len(jobs) or not by_name.keys() <= set(names):
@@ -194,12 +220,6 @@ def verify_nix(api, sha, checks):
     run_id, job_id = job_ids(raw)
     attempt = worker["run_attempt"]
     title = worker["display_title"]
-    if not re.fullmatch(
-        rf"Darwin pull_request refs/pull/{api.number}/merge [0-9a-f]{{40}} "
-        r"(?:opened|reopened|synchronize) \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ",
-        title,
-    ):
-        raise ValueError("Darwin worker does not match this PR event")
     job = api.api(f"actions/jobs/{job_id}")
     check_id = gate.check_run_id(job, NIX)
     if (
@@ -227,9 +247,10 @@ def verify_nix(api, sha, checks):
         result = gate.decision(
             worker, evidence, notes, run_id=run_id, attempt=attempt, sha=sha
         )
-    gate.identity(
-        api.api(f"actions/runs/{run_id}"), run_id, attempt, sha, "pull_request", title
-    )
+    current = workflow_record(api, sha, "Darwin worker", run_id, worker)
+    gate.identity(current, run_id, attempt, sha, "pull_request", title)
+    if current["conclusion"] != worker["conclusion"]:
+        raise ValueError("Darwin worker conclusion changed")
     return result == "waived"
 
 
@@ -297,6 +318,8 @@ def results(api, sha):
         try:
             if verify_nix(api, sha, nix):
                 return "waived", [f"macOS build did not run (capacity): {url}"]
+        except WorkflowPending as pending:
+            return "pending", [str(pending)]
         except (gate.GateError, ValueError) as error:
             return "failed", [str(error), f"{gate.JOB}: {url}"]
     return "success", []
