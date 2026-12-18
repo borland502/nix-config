@@ -166,6 +166,12 @@
   };
   keychainCaBundle = "${config.xdg.dataHome}/ca-certificates/keychain-bundle.pem";
   codexHome = "${config.xdg.configHome}/codex";
+  # Keep local test bytecode and unrelated files out of the LaunchAgent.
+  codexUsageScripts = builtins.path {
+    name = "scripts";
+    path = ../ai-tools/skills/codex-usage/scripts;
+    filter = file: type: type == "regular" && builtins.elem (baseNameOf file) ["codex_daily.py" "codex_usage.py"];
+  };
   codexSkillEntries = builtins.readDir ../ai-tools/skills;
   codexSkillNames = builtins.attrNames (lib.filterAttrs (name: type: name != ".system" && type == "directory") codexSkillEntries);
   codexSkillConfigFiles = builtins.listToAttrs (map (name:
@@ -741,6 +747,36 @@ in {
     config = {
       ProgramArguments = ["/bin/launchctl" "setenv" "CODEX_CA_CERTIFICATE" keychainCaBundle];
       RunAtLoad = true;
+    };
+  };
+
+  launchd.agents.codex-usage = {
+    enable = true;
+    config = {
+      ProgramArguments = [
+        "${pkgs.python3}/bin/python3"
+        "-B"
+        "${codexUsageScripts}/codex_daily.py"
+        "--codex-bin"
+        "${config.home.homeDirectory}/.local/bin/codex"
+        "--history"
+        "${config.xdg.stateHome}/codex-usage/daily.json"
+      ];
+      EnvironmentVariables = {
+        HOME = config.home.homeDirectory;
+        CODEX_HOME = codexHome;
+        CODEX_CA_CERTIFICATE = keychainCaBundle;
+      };
+      # Also catch up after a missed day. The skill skips a second reading.
+      RunAtLoad = true;
+      StartCalendarInterval = [
+        {
+          Hour = 0;
+          Minute = 5;
+        }
+      ];
+      StandardErrorPath = "${config.xdg.cacheHome}/codex-usage.launchd.log";
+      Umask = 63;
     };
   };
 
