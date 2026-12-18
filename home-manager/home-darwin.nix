@@ -764,7 +764,8 @@ in {
       ];
       EnvironmentVariables = {
         HOME = config.home.homeDirectory;
-        CODEX_HOME = codexHome;
+        # This is the active directory before migration and a symlink afterward.
+        CODEX_HOME = "${config.home.homeDirectory}/.codex";
         CODEX_CA_CERTIFICATE = keychainCaBundle;
       };
       # Also catch up after a missed day. The skill skips a second reading.
