@@ -48,8 +48,7 @@ trampolines, so TCC grants generally survive.
 - [x] Stay in brew (comment the casks list accordingly): `vivaldi`,
       `chromium` (no aarch64-darwin), `jetbrains-toolbox`
       (self-updater vs read-only store), `kion-cli`/`aws-console` (vendor
-      tap), `nvm` (Tier 4), `corretto@11` (swap to
-      `temurin-bin-11` only after confirming the JDK11 consumer allows).
+      tap), `nvm` (Tier 4).
       (2026-07-10: `visual-studio-code` moved to Nix on nixos-unstable and
       `visual-studio-code@insiders` was dropped — a dual Homebrew+Nix install
       corrupted VS Code webview service workers. `postman`/`postman-cli`

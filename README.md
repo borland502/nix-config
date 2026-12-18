@@ -504,10 +504,16 @@ Settings Sync excludes the Nix-managed settings and extension IDs. VS Code's
 sync configuration still controls other synced data. Apply changes through
 Home Manager rather than editing managed settings.
 
-The managed VS Code Java extension keeps language-server and runtime paths at
-machine scope. Project settings can't redirect them to a missing Java
-Development Kit (JDK). The
-project's build still controls its target Java version.
+Home Manager installs JDK 25 LTS and sets `JAVA_HOME`. Maven and the VS Code
+Java profile use the same JDK. The managed Java extension keeps language
+server and runtime paths at machine scope so stale workspace settings
+cannot override them.
+
+For projects that run on Java 11, use `javac --release 11` or set
+`maven.compiler.release` to `11` in the project. This checks the available
+Java APIs as well as the source and class file versions. Test the resulting
+artifact on its target runtime. Check `mvn -version` inside the project
+to see whether its environment selects a different JDK.
 
 The repository's [htmlpdf package](pkgs/htmlpdf) renders report PDFs and checks
 their layout. Its default report profile uses readable footer text. Agent

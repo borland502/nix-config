@@ -131,7 +131,7 @@ if command -v direnv >/dev/null 2>&1; then
 	eval "$(direnv export bash 2>/dev/null)" || true
 	ok "direnv loaded .envrc"
 else
-	warn "direnv not installed — falling back to manual nvm/sdk setup"
+	warn "direnv not installed — falling back to manual nvm setup and the managed Java runtime"
 fi
 
 # ---- 2. node (nvm + .nvmrc) ---------------------------------------------------
@@ -145,16 +145,12 @@ fi
 command -v node >/dev/null 2>&1 || die "node unavailable — install/activate ${want_node:-the .nvmrc version} via nvm"
 ok "node $(node -v) (wanted ${want_node:-any})"
 
-# ---- 3. java (sdkman + .sdkmanrc) — best effort ------------------------------
-step "Java (.sdkmanrc)"
-if ! command -v java >/dev/null 2>&1 && [[ -s "$HOME/.sdkman/bin/sdkman-init.sh" ]]; then
-	# shellcheck disable=SC1090,SC1091
-	source "$HOME/.sdkman/bin/sdkman-init.sh" && sdk env >/dev/null 2>&1 || true
-fi
+# ---- 3. Java from the project environment or managed profile ----------------
+step "Java"
 if command -v java >/dev/null 2>&1; then
 	ok "$(java -version 2>&1 | head -1 | tr -d '"')"
 else
-	warn "java not on PATH — sdkman (sdk env) may not have loaded; the Java containers build in Docker so this is usually non-fatal"
+	warn "Java is unavailable on PATH. The Java containers build in Docker."
 fi
 
 # ---- 4. bun (builds the ./run CLI) -------------------------------------------
