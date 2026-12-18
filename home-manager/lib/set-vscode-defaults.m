@@ -1,13 +1,34 @@
 #import <AppKit/AppKit.h>
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
-// Finder resolves a data-file type. An unconstrained extension lookup can
-// return a competing declaration from another app for the same suffix.
+static NSArray<NSString *> *sourceExtensions(void) {
+    return @[@"py", @"js", @"mjs", @"cjs", @"jsx", @"ts", @"tsx", @"cts", @"java", @"go"];
+}
+
+// Finder uses data-file declarations. A suffix like .ts may also name
+// a video format. Only use a registered source declaration in that case.
+static UTType *editorType(NSString *suffix) {
+    UTType *type = [UTType typeWithFilenameExtension:suffix conformingToType:UTTypeData];
+    if ([type conformsToType:UTTypeAudiovisualContent]) {
+        type = [UTType typeWithFilenameExtension:suffix conformingToType:UTTypeSourceCode];
+        if (type.dynamic) {
+            return nil;
+        }
+    }
+    return type;
+}
+
 static BOOL ensureEditor(NSWorkspace *workspace, NSURL *app, UTType *type, BOOL apply) {
-    if (!type || type.dynamic || ![type conformsToType:UTTypeData] ||
-        (![type isEqual:UTTypePythonScript] &&
-         ![@[@"md", @"markdown"] containsObject:type.preferredFilenameExtension.lowercaseString])) {
-        fprintf(stderr, "No specific Markdown or Python source type for this extension\n");
+    NSString *ext = type.preferredFilenameExtension.lowercaseString;
+    if (!ext) {
+        return NO;
+    }
+    BOOL markdown = [@[@"md", @"markdown"] containsObject:ext];
+    // Go and some JS/TS variants can have only an extension-specific dynamic type.
+    BOOL source = type.dynamic || [type conformsToType:UTTypeSourceCode];
+    if (![type conformsToType:UTTypeData] ||
+        [type conformsToType:UTTypeAudiovisualContent] ||
+        (!markdown && (!source || ![sourceExtensions() containsObject:ext]))) {
         return NO;
     }
 
@@ -55,13 +76,11 @@ int main(int argc, const char **argv) {
             return 1;
         }
         BOOL apply = !strcmp(argv[1], "--apply");
-        BOOL success = ensureEditor(NSWorkspace.sharedWorkspace, app, UTTypePythonScript, apply);
-        if (!success) {
-            fprintf(stderr, "Could not verify VS Code as the default for .py\n");
-        }
+        BOOL success = YES;
         NSMutableSet *seen = [NSMutableSet set];
-        for (NSString *suffix in @[@"md", @"markdown"]) {
-            UTType *type = [UTType typeWithFilenameExtension:suffix conformingToType:UTTypeData];
+        NSArray *extensions = [sourceExtensions() arrayByAddingObjectsFromArray:@[@"md", @"markdown"]];
+        for (NSString *suffix in extensions) {
+            UTType *type = editorType(suffix);
             if (type && [seen containsObject:type]) {
                 continue;
             }
