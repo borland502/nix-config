@@ -152,6 +152,16 @@ Standalone instances — NOT id.atlassian.com:
    [sec-sops-encrypt](../../sec-sops-encrypt/SKILL.md) — never paste it into
    source code.
 
+## Standalone and Cloud API differences
+
+| Aspect | Cloud (do NOT use) | Standalone (use this) |
+| ------ | ------------------ | --------------------- |
+| Auth | Basic `-u email:api-token` | `Authorization: Bearer <PAT>` |
+| Jira REST version | `/rest/api/3` | `/rest/api/2` |
+| Comment/description bodies | ADF `{"type":"doc",...}` | Plain string (wiki markup) |
+| Token origin | id.atlassian.com | Instance profile → Personal Access Tokens |
+| Confluence page move | `PUT /pages/{id}` v2 API or `/move` | `PUT /rest/api/content/{id}` with `ancestors` (the `/move` endpoint 404s on this DC version) |
+
 ## Troubleshooting
 
 | Error | Cause | Fix |

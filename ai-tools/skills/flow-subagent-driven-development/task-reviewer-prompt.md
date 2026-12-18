@@ -11,7 +11,7 @@ more, nothing less) and is well-built (clean, tested, maintainable)
 Subagent (general-purpose):
   description: "Review Task N (spec + quality)"
   model: [MODEL — REQUIRED: the cheap tier (mid, or low for a small
-         mechanical diff) per SKILL.md Model Selection. Task reviews never
+         mechanical diff) per references/model-tiers-and-status.md. Task reviews never
          run on the high tier, including re-reviews after a fix; an omitted
          model silently inherits the session's model]
   prompt: |
@@ -24,7 +24,7 @@ Subagent (general-purpose):
 
     Read the task brief: [BRIEF_FILE]
 
-    Global constraints from the spec/design that bind this task:
+    Additional binding requirements missing from the brief, if any:
     [GLOBAL_CONSTRAINTS]
 
     ## What the Implementer Claims They Built
@@ -170,14 +170,12 @@ Subagent (general-purpose):
 ```
 
 **Placeholders:**
-- `[MODEL]` — REQUIRED: cheap-tier reviewer model per SKILL.md Model
-  Selection (mid, or low for a small mechanical diff — never high)
+- `[MODEL]` — REQUIRED: cheap-tier reviewer model per
+  [model selection](references/model-tiers-and-status.md) (mid, or low for a small mechanical diff — never high)
 - `[BRIEF_FILE]` — REQUIRED: the task brief file (`scripts/task-brief PLAN N`
   prints the path; same file the implementer worked from)
-- `[GLOBAL_CONSTRAINTS]` — the binding requirements copied verbatim from
-  the plan's Global Constraints section or the spec: exact values, formats,
-  and stated relationships between components (not process rules — those
-  are already in this template)
+- `[GLOBAL_CONSTRAINTS]` — any additional binding spec requirements absent
+  from the brief, copied verbatim
 - `[REPORT_FILE]` — REQUIRED: the file the implementer wrote its detailed
   report to
 - `[BASE_SHA]` — commit before this task

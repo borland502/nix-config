@@ -1,13 +1,15 @@
 ---
 name: ops-kde-pitfalls
-description: Use when a KDE/Plasma desktop integration does not behave — a Dolphin right-click service menu that never appears, a .desktop file that is silently ignored, a KDE config change that does not take effect — or before writing or editing anything under kio/servicemenus. Covers the Plasma 6 traps where the failure mode is total silence: no error, no log line, no warning. Includes a probe that asks KIO what it would render, so a context menu can be tested without right-clicking.
+description: Use when KDE Plasma 6 desktop integrations silently fail or when editing Dolphin service menus, desktop entries or KIO settings.
 ---
 
 # KDE / Plasma Pitfalls
 
-Every trap here shares one property: **KDE fails silently.** No error, no stderr, nothing in
-journalctl. The entry simply is not there. So the first move is never "read the logs" — it is to
-get a programmatic answer out of KIO. Start with the probe below.
+KDE may silently omit an action without logging a diagnostic. Start with the
+[KIO probe and build instructions](references/kio-probe.md) to list the MIME
+type and actions Dolphin would render for a file. Build outside a Nix shell
+with the distro Qt/KF6 libraries and run offscreen. Restore the original
+`.desktop` file after testing variants.
 
 All findings verified against Plasma 6.7.3 / KF6 6.29.0.
 
@@ -78,80 +80,6 @@ strings -e l /usr/lib/libKF6KIOWidgets.so.6 | grep servicemenus # kio/servicemen
 
 Use `strings -e l` (16-bit little-endian) on anything Qt-based. It is often the fastest way to learn
 which config keys and paths a KDE component actually reads.
-
-## Probe: ask KIO what it would render
-
-Do not debug a context menu by right-clicking and guessing. Build this once and bisect a `.desktop`
-file in seconds. It prints the exact action list Dolphin would show for a given path.
-
-`probe.cpp`:
-
-```cpp
-#include <QApplication>
-#include <QMenu>
-#include <QAction>
-#include <QUrl>
-#include <cstdio>
-#include <functional>
-#include <KFileItem>
-#include <KFileItemListProperties>
-#include <KFileItemActions>
-
-int main(int argc, char **argv) {
-    QApplication app(argc, argv);
-    if (argc < 2) { fprintf(stderr, "usage: probe <file>\n"); return 2; }
-    KFileItem item(QUrl::fromLocalFile(QString::fromLocal8Bit(argv[1])));
-    item.determineMimeType();
-    printf("mimetype: %s\n", item.mimetype().toUtf8().constData());
-    KFileItemList l; l << item;
-    KFileItemActions acts;
-    acts.setItemListProperties(KFileItemListProperties(l));
-    QMenu menu;
-    acts.addActionsTo(&menu);
-    std::function<void(QMenu *, QString)> dump = [&](QMenu *m, QString ind) {
-        for (QAction *a : m->actions()) {
-            if (a->isSeparator()) continue;
-            printf("%s\n", (ind + "- " + a->text()).toUtf8().constData());
-            if (a->menu()) dump(a->menu(), ind + "    ");
-        }
-    };
-    dump(&menu, QString());
-    return 0;
-}
-```
-
-Build and run it **outside any nix shell** — nix's `ld` cannot link the distro Qt/KF6 libraries and
-produces a wall of bogus undefined references:
-
-```bash
-cat > build.sh <<'EOF'
-#!/usr/bin/env bash
-set -euo pipefail
-cd "$(dirname "$0")"
-INC=()
-while IFS= read -r d; do INC+=("-I$d"); done < <(find /usr/include/KF6 -maxdepth 1 -type d)
-INC+=(-I/usr/include/qt6 -I/usr/include/qt6/QtCore -I/usr/include/qt6/QtGui
-      -I/usr/include/qt6/QtWidgets -I/usr/lib/qt6/mkspecs/linux-g++)
-/usr/bin/g++ -std=c++20 -fPIC probe.cpp -o probe "${INC[@]}" \
-  -lQt6Core -lQt6Gui -lQt6Widgets -lKF6KIOWidgets -lKF6KIOCore -lKF6Service
-EOF
-env -i HOME="$HOME" PATH=/usr/local/bin:/usr/bin:/bin bash build.sh
-
-env -i HOME="$HOME" PATH=/usr/bin:/bin XDG_DATA_HOME="$HOME/.local/share" \
-  XDG_DATA_DIRS=/usr/local/share:/usr/share QT_QPA_PLATFORM=offscreen \
-  ./probe /path/to/some/file.exe
-```
-
-Three build details that each cost a round trip:
-
-- **All** of `/usr/include/KF6/*` must be on the include path (`kio_version.h` lives in `KF6/KIO`,
-  not `KF6/KIOCore`), plus `/usr/lib/qt6/mkspecs/linux-g++` for `qplatformdefs.h`.
-- `QT_QPA_PLATFORM=offscreen` — otherwise it needs a display.
-- Print with `printf`, not `qInfo()`. Qt filters `qInfo` by default and the probe appears to run
-  silently and succeed.
-
-To bisect, write candidate `.desktop` bodies to the deployed path in a loop and grep the probe's
-output for your action name. Restore the original when done.
 
 ## Where service menus live
 

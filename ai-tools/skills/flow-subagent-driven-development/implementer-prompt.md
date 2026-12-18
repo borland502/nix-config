@@ -5,7 +5,7 @@ Use this general-purpose fallback when the project supplies no applicable implem
 ```
 Subagent (general-purpose):
   description: "Implement Task N: [task name]"
-  model: [MODEL — REQUIRED: choose per SKILL.md Model Selection; an omitted
+  model: [MODEL — REQUIRED: choose per references/model-tiers-and-status.md; an omitted
          model silently inherits the session's most expensive one]
   prompt: |
     You are implementing Task N: [task name]
@@ -13,7 +13,8 @@ Subagent (general-purpose):
     ## Task Description
 
     Read your task brief first: [BRIEF_FILE]
-    It contains the full task text from the plan.
+    The header gives context. Honor its global constraints and implement
+    only your numbered task. The controller owns the final plan checks.
 
     ## Context
 
@@ -37,7 +38,7 @@ Subagent (general-purpose):
     3. Verify implementation works
     4. Prune trivial, redundant and scaffolding tests you added (TDD PRUNE
        step), then re-run them
-    5. Commit your work
+    5. Stage or commit only as authorized for this task
     6. Self-review (see below)
     7. Report back
 
@@ -47,7 +48,7 @@ Subagent (general-purpose):
     It's always OK to pause and clarify. Don't guess or make assumptions.
 
     While iterating, run the focused test for what you're changing; run the
-    full suite once before committing, not after every edit.
+    full suite if assigned to this task.
 
     ## Code Organization
 
@@ -116,7 +117,7 @@ Subagent (general-purpose):
 
     Write your full report to [REPORT_FILE]:
     - What you implemented (or what you attempted, if blocked)
-    - What you tested and test results
+    - Checks run, actual exit codes, results and evidence paths
     - **TDD Evidence** (if TDD was required for this task):
       - RED: command run, relevant failing output before implementation, and why the failure was expected
       - GREEN: command run and relevant passing output after implementation

@@ -19,25 +19,9 @@
     "bytes": 8203,
     "sha256": "1fcc7f4532ba45ad2fe79bef75bb2d05d258cfad417b6a5ca754b6a4c557ea0b"
   },
-  "ai-tools/skills/ops-chezmoi/SKILL.md": {
-    "bytes": 8906,
-    "sha256": "a484fea80b06ec1bdf2756ead39d520600afe657638c99cc954e1e867cfda987"
-  },
   "ai-tools/skills/ops-confluence/SKILL.md": {
     "bytes": 7574,
     "sha256": "a408dd73a3f1dabd92f0db2d1273e8e34869ba3d88d03e9d86e2803716e80ce9"
-  },
-  "ai-tools/skills/ops-deploy-probes/SKILL.md": {
-    "bytes": 9136,
-    "sha256": "3a780cbee10c36dd0291731e795469000b5aad91c882f1cb44fd4ee43f6f3ce7"
-  },
-  "ai-tools/skills/ops-jira-integration/SKILL.md": {
-    "bytes": 5321,
-    "sha256": "765c6802e4f873ad755ab2f7aaa531242742d5a5017311a99055d91eb63b114e"
-  },
-  "ai-tools/skills/ops-kde-pitfalls/SKILL.md": {
-    "bytes": 7449,
-    "sha256": "f263f77212c4a6e4d1e9c41a5e3d899339e78f1faa35cc14ebf0688b5db9bd2f"
   },
   "ai-tools/skills/ops-nix-pitfalls/SKILL.md": {
     "bytes": 7024,

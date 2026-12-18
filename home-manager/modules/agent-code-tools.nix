@@ -34,7 +34,7 @@
     else "--browser chrome --executable-path ${pkgs.chromium}/bin/chromium";
   playwrightMcp = pkgs.writeShellScript "playwright-mcp" ''
     ${nodeEnvironment}
-    exec ${pkgs.nodejs}/bin/npx --yes --package=@playwright/mcp@0.0.86 playwright-mcp \
+    exec ${pkgs.nodejs}/bin/npx --yes --package=@playwright/mcp@0.0.88 playwright-mcp \
       --headless --isolated ${browserArgs} \
       --output-dir "$HOME/.cache/codex/playwright-mcp" "$@"
   '';

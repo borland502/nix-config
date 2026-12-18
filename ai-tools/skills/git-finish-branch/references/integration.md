@@ -31,29 +31,27 @@ Which option?
 
 ## Step 5: Execute Choice
 
+Before switching directories, identify the checked-out branch, its tested
+full commit ID, the absolute worktree root and the main checkout. Match them
+to the worktree creation record. Use the original worktree path for Step 6.
+For detached HEAD, retain the workspace and create a named branch before a
+requested push. Never delete a detached workspace.
+
 ### Option 1: Merge Locally
 
-```bash
-# Get main repo root for CWD safety
-MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
-cd "$MAIN_ROOT"
+Merge only on explicit instruction. From the verified main checkout, ensure
+no unrelated changes are at risk, check out the requested base and update it
+as authorized. Verify the feature branch still points to the tested commit
+before merging. Stop on any failure.
 
-# Merge first — verify success before removing anything
-git checkout <base-branch>
+```bash
+git checkout "$BASE_BRANCH"
 git pull
-git merge <feature-branch>
-
-# Verify tests on merged result
-<test command>
-
-# Only after merge succeeds: cleanup worktree (Step 6), then delete branch
+git merge "$REVIEWED_HEAD"
 ```
 
-Then: Cleanup worktree (Step 6), then delete branch:
-
-```bash
-git branch -d <feature-branch>
-```
+Run the project tests again on the merged result. Proceed to Step 6 only
+after they pass.
 
 ### Option 2: Push and Create PR
 
@@ -72,65 +70,25 @@ Report the branch name and the preserved worktree path.
 
 ### Option 4: Discard
 
-**Confirm first:**
-
-```text
-This will permanently delete:
-- Branch <name>
-- All commits: <commit-list>
-- Worktree at <path>
-
-Type 'discard' to confirm.
-```
-
-Wait for exact confirmation.
-
-If confirmed:
-
-```bash
-MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
-cd "$MAIN_ROOT"
-```
-
-Then: Cleanup worktree (Step 6), then force-delete branch:
-
-```bash
-git branch -D <feature-branch>
-```
+Identify the exact branch, reviewed commit, commits at risk and worktree
+path. Tell the user which items they selected for removal and which items
+will remain. Require the exact typed confirmation `discard`. Stop without it.
+Never reset local edits, force deletion or infer permission to remove a
+worktree from permission to discard a branch.
 
 ## Step 6: Cleanup Workspace
 
-**Only runs for Options 1 and 4.** Options 2 and 3 always preserve the worktree.
+PR and keep choices always preserve the branch and checkout. A normal
+checkout needs no worktree cleanup. Preserve detached and harness-owned
+worktrees. When leaving a Claude path-entered worktree, use `action: "keep"`.
 
-```bash
-GIT_DIR=$(cd "$(git rev-parse --git-dir)" 2>/dev/null && pwd -P)
-GIT_COMMON=$(cd "$(git rev-parse --git-common-dir)" 2>/dev/null && pwd -P)
-WORKTREE_PATH=$(git rev-parse --show-toplevel)
-```
+For a verified merge or confirmed discard, preserve the worktree unless the
+user explicitly selected its removal. Follow [guarded cleanup](../../git-worktrees/references/guarded-cleanup.md)
+from the main checkout root. Use the [shared guard](../../git-worktrees/scripts/worktree-guard.py)
+with the recorded branch, target path and reviewed commit. A failed check
+ends cleanup. Report the preserved branch and path.
 
-**If `GIT_DIR == GIT_COMMON`:** Normal repo, no worktree to clean up. Done.
-
-**If the worktree path is under `.worktrees/`, `worktrees/`, or
-`${XDG_CACHE_HOME:-$HOME/.cache}/git-worktrees/`:** the
-[git-worktrees](../../git-worktrees/SKILL.md) skill created this worktree — we own
-cleanup. That holds on Claude too: a worktree entered with
-`EnterWorktree(path=…)` is *not* harness-owned, and `ExitWorktree` explicitly
-refuses to remove it, so nothing else will.
-
-```bash
-MAIN_ROOT=$(git -C "$(git rev-parse --git-common-dir)/.." rev-parse --show-toplevel)
-cd "$MAIN_ROOT"
-git worktree remove "$WORKTREE_PATH"
-git worktree prune  # Self-healing: clean up any stale registrations
-```
-
-**Otherwise:** The host environment (harness) owns this workspace. Do NOT remove it. If your platform provides a workspace-exit tool, use it. Otherwise, leave the workspace in place.
-
-## Quick Reference
-
-| Option | Merge | Push | Keep Worktree | Cleanup Branch |
-|--------|-------|------|---------------|----------------|
-| 1. Merge locally | yes | - | - | yes |
-| 2. Create PR | - | yes | yes | - |
-| 3. Keep as-is | - | - | yes | - |
-| 4. Discard | - | - | - | yes (force) |
+Delete a branch only when separately authorized, no checkout still uses it,
+and its tip still matches the reviewed commit. Use `git branch -d -- "$BRANCH_NAME"`.
+If Git refuses, leave the branch and report why. Never escalate to forced
+deletion or prune sibling registrations.

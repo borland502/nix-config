@@ -7,9 +7,9 @@ description: Use when you have a spec or requirements for a multi-step task, bef
 
 ## Overview
 
-Write comprehensive implementation plans assuming the engineer has zero context for our codebase and questionable taste. Document everything they need to know: which files to touch for each task, code, testing, docs they might need to check, how to test it. Give them the whole plan as bite-sized tasks. DRY. YAGNI. TDD. Frequent commits.
-
-Assume they are a skilled developer, but know almost nothing about our toolset or problem domain. Assume they don't know good test design very well.
+Write for an engineer new to the codebase. Name the files, interfaces,
+implementation steps, tests and verification commands each task needs.
+Keep tasks independent where possible and respect the user's commit policy.
 
 **Announce at start:** "I'm using the flow-writing-plans skill to create the implementation plan."
 
@@ -51,7 +51,7 @@ This structure informs the task decomposition. Each task should produce self-con
 
 Read the [required plan template](references/plan-template.md) before
 writing. Follow its task sizing, header, global constraints, interfaces,
-test cycle and no-placeholder checklist. Include the [Python selection](../shell-pitfalls/references/tool-selection.md)
+test cycle, controller verification and no-placeholder checklist. Include the [Python selection](../shell-pitfalls/references/tool-selection.md)
 in each Python task so it works when dispatched independently.
 
 ## Self-Review
@@ -68,22 +68,12 @@ If you find issues, fix them inline. No need to re-review — just fix and move 
 
 ## Execution Handoff
 
-After saving the plan, offer execution choice:
+Share the saved plan path. Follow the user's chosen execution mode.
+If the choice is open, offer these options.
 
-Plan complete and saved to `<plan-path>`. Two execution options:
+- [Subagent-driven development](../flow-subagent-driven-development/SKILL.md)
+  for authorized independent tasks, with task reviews covering both
+  specification compliance and quality.
+- [Inline execution](../flow-executing-plans/SKILL.md) with review checkpoints.
 
-**1. Subagent-Driven (recommended)** - I dispatch a fresh subagent per task, review between tasks, fast iteration
-
-**2. Inline Execution** - Execute tasks in this session using flow-executing-plans, batch execution with checkpoints
-
-**Which approach?**
-
-**If Subagent-Driven chosen:**
-
-- **REQUIRED SUB-SKILL:** Use nix-config-tools:flow-subagent-driven-development
-- Fresh subagent per task + two-stage review
-
-**If Inline Execution chosen:**
-
-- **REQUIRED SUB-SKILL:** Use nix-config-tools:flow-executing-plans
-- Batch execution with checkpoints for review
+In both modes the controller owns the final checks.

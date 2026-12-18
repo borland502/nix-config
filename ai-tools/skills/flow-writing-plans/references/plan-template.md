@@ -17,7 +17,7 @@ independently testable deliverable.
 - "Run it to make sure it fails" - step
 - "Implement the minimal code to make the test pass" - step
 - "Run the tests and make sure they pass" - step
-- "Commit" - step
+- "Commit" - step only when authorized
 
 ## Plan Document Header
 
@@ -46,6 +46,10 @@ include this section.]
 
 ## Task Structure
 
+Use one heading level for all numbered tasks. Nest steps under their task.
+The brief includes the shared header and stops at the next heading of equal
+or shallower depth. Keep controller-only instructions in the final section.
+
 For Python, start each independent task with the [interpreter selection](../../shell-pitfalls/references/tool-selection.md)
 for that project. Give an executable setup and verification command before
 using `PYTHON_BIN` in the same shell.
@@ -61,8 +65,8 @@ using `PYTHON_BIN` in the same shell.
 **Interfaces:**
 - Consumes: [what this task uses from earlier tasks — exact signatures]
 - Produces: [what later tasks rely on — exact function names, parameter
-  and return types. A task's implementer sees only their own task; this
-  block is how they learn the names and types neighboring tasks use.]
+  and return types. The brief includes the header and one assigned task.
+  Spell out the names and types neighboring tasks use.]
 
 - [ ] **Step 1: Write the failing test**
 
@@ -91,13 +95,27 @@ Expected: PASS
 
 - [ ] **Step 5: Prune spent tests (TDD)**
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Commit if authorized**
 
 ```bash
 git add tests/path/test.py src/path/file.py
 git commit -m "feat: add specific feature"
 ```
 ````
+
+## Closing checks
+
+After the last task, add a plan-level section like the following. Specify the
+actual commands and expected results for the integrated change. This example
+assumes a repository with a `task test` target. The controller runs the
+checks and records observed results in the private workspace.
+
+```markdown
+## Controller verification
+
+- [ ] Run `task test` on the final tree. Expect exit 0 and no failing tests.
+- [ ] Record each command, actual exit code and private log path in `progress.md`.
+```
 
 ## No Placeholders
 

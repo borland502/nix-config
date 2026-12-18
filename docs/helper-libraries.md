@@ -4,6 +4,11 @@ Managed helpers share Python code in [agent_tools](../chezmoi/dot_local/lib/agen
 
 | Module | Responsibility |
 | --- | --- |
+| `agent_tools.transcripts` | Shared session discovery and timestamp conversions for cache readers |
+| `agent_tools.script_inventory` | Compare script modification dates and distinct bodies across two windows |
+| `agent_tools.rds_data` | Decode named rows from RDS Data API responses offline |
+| `agent_tools.pr_monitor` | Observe a PR at its current revision and report outstanding checks |
+| `agent_tools.darwin_gate` | Verify the macOS worker evidence shared by CI and the PR monitor |
 | `agent_tools.sources` | Git-aware Python and shell source discovery for the lint commands |
 | `agent_tools.atlassian_cli` | Common Jira/Confluence GET command behavior |
 | `agent_tools.process` | Checked subprocess execution, timeout errors, and JSON decoding |
@@ -30,6 +35,30 @@ Shell hooks default `AGENT_TOOLS_SHELL_LIB` to the `lib/shell` directory beside 
 - `ProcessTimeout` is a `ProcessError` subtype. `run_json` decodes only successful command output. Callers choose timeout budgets and distinguish prose-producing commands from JSON reads.
 - `atomic_output` publishes only after its context exits successfully. Validate stream content inside the context; use `before_publish` for a final check after the temporary file has been synced and closed. `private_directory` rejects a symlink at the target directory; ancestry containment and target-file policy remain caller responsibilities.
 - Kion's locking and multi-file publication protocol remains separate from single-file artifact helpers.
+
+## Reading Data API results
+
+Use `decode_rows` on the response object from
+[ExecuteStatement](https://docs.aws.amazon.com/rdsdataservice/latest/APIReference/API_ExecuteStatement.html).
+The decoder makes no service calls. Callers supply their own connection and
+query. Keep any private inputs outside this repository.
+
+```python
+from agent_tools.rds_data import decode_rows
+
+rows = decode_rows({"formattedRecords": '[{"count":0}]'})
+assert rows == [{"count": 0}]
+
+rows = decode_rows({
+    "columnMetadata": [{"label": "active"}],
+    "records": [[{"booleanValue": False}]],
+})
+assert rows == [{"active": False}]
+```
+
+Use distinct SQL aliases. Duplicate labels raise an error and unnamed
+columns receive one-based keys like `column_1`. JSON fractions become
+`Decimal` values. Typed strings and blobs retain their input representation.
 
 ## Validation
 

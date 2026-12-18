@@ -1,6 +1,11 @@
 # Shared base-instruction renderer; bridges and agent manifests are built below.
 {pkgs}: let
   source = ../../chezmoi/dot_config/instructions/agent-defaults.md;
+  skillSource = builtins.path {
+    name = "agent-skills";
+    path = ../../ai-tools/skills;
+    filter = file: _: baseNameOf file != "__pycache__" && !(pkgs.lib.hasSuffix ".pyc" file);
+  };
   modelTiers = import ./model-tiers.nix;
   manifest = ./agent-instruction-targets.json;
   inherit (builtins.fromJSON (builtins.readFile manifest)) targets;
@@ -13,6 +18,19 @@
     '';
 in {
   inherit source render;
+
+  # Claude reads the original plugin. Other clients need portable front matter.
+  portableSkills =
+    pkgs.runCommand "portable-agent-skills" {
+      nativeBuildInputs = [pkgs.yq-go];
+    } ''
+      mkdir -p "$out"
+      cp -R ${skillSource}/. "$out/"
+      target="$out/ops-agent/SKILL.md"
+      chmod u+w "$target"
+      yq --front-matter=process 'del(.argument-hint, .user-invocable)' \
+        ${skillSource}/ops-agent/SKILL.md > "$target"
+    '';
 
   # Generate one Copilot prompt file per skill so VS Code prompt discovery can
   # see the same rule content without changing the Claude plugin structure.

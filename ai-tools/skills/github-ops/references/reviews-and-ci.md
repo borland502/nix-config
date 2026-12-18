@@ -26,6 +26,30 @@ filters apply to threads, not the PR-wide discussion.
 4. Flag PRs >5 days with no review
 5. For community PRs: ensure they have tests and follow conventions
 
+### Monitor a whole pull request
+
+```bash
+monitor-gh-run --pr 123 --repo OWNER/REPO --interval 20 --timeout 2400
+```
+
+This read-only mode reports the head SHA, outstanding checks and links when
+they change. It reads check runs and commit statuses for that SHA, then
+checks the head again. A push discards the previous results. It waits for
+at least one result and requires all reported checks to succeed. A draft,
+a blocked merge or a required review prevents success.
+
+For `borland502/nix-config`, the monitor also requires all six Nix Validation
+jobs, Gitleaks and the Darwin runner. The capacity exception below needs the
+validation log's exact link to the cancelled worker job. Missing evidence
+blocks the exception. The monitor reports when the macOS build did not run.
+
+Exit codes are 0 for success, 1 for a failed or unverifiable result, 64 for
+invalid arguments and 124 for timeout. A connection reset, TLS handshake
+timeout or HTTP 502, 503 or 504 can trigger two retries within the original
+deadline. Use `--timeout 0` for one poll without retries.
+Keep the run ID, `--job`, `--wait-for-completion` and `--cancel-duplicates`
+for single-run monitoring. PR mode never cancels, approves or merges.
+
 ### nix-config Darwin CI
 
 Apply this exception only to `borland502/nix-config`. A failed `Darwin worker`

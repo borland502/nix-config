@@ -76,6 +76,11 @@ Dependencies:
 
 ### Comment Templates
 
+Use these templates only for updates the user has authorized. Report
+results from the actual test run, including failures and skipped checks.
+Omit unmeasured coverage. If a check was skipped, explain why. Never
+infer a passing result from the presence of a test file.
+
 **Starting Work:**
 
 ```text
@@ -95,7 +100,7 @@ Unit Tests:
 Integration Tests:
 - [test file] — [endpoints/flows covered]
 
-All tests passing locally. Coverage: XX%
+[Command, observed outcome and link to evidence if available]
 ```
 
 **PR Created:**
@@ -113,8 +118,7 @@ Ready for review.
 Implementation complete.
 
 PR merged: [link]
-Test results: All passing (X/Y)
-Coverage: XX%
+[Verified checks, outcomes and outstanding limitations]
 ```
 
 ## Best Practices

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Wait for a GitHub Actions run or named job; passive unless explicitly requested."""
+"""Wait for GitHub PR checks, an Actions run or a named job."""
 import argparse
 import os
 from pathlib import Path
+import re
 import sys
 import time
 
@@ -35,7 +36,8 @@ def main():
     parser = Parser(description=__doc__, epilog=(
         "By default a failed, timed-out or cancelled job ends the wait early. "
         "Exit codes: 0 success, 1 failure, 64 invalid arguments, 124 timeout."))
-    parser.add_argument("run", type=seconds, help="numeric run ID")
+    parser.add_argument("run", type=seconds, nargs="?", help="numeric run ID")
+    parser.add_argument("--pr", type=seconds, help="watch all checks for a PR number (read-only, needs --repo)")
     target = parser.add_mutually_exclusive_group()
     target.add_argument("--job", help="stop when the job with this exact name finishes")
     target.add_argument("--wait-for-completion", action="store_true",
@@ -46,6 +48,14 @@ def main():
     parser.add_argument("--cancel-duplicates", action="store_true",
                         help="cancel older runs of this workflow/branch and follow the newest")
     args = parser.parse_args()
+    if args.pr is not None:
+        if (not args.pr or not args.interval or args.run is not None or args.job is not None
+                or args.wait_for_completion or args.cancel_duplicates):
+            parser.error("--pr requires a positive number and interval and excludes all run and job options")
+        if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9-]*/(?!\.{1,2}$)[A-Za-z0-9_.-]+", args.repo or ""):
+            parser.error("--pr requires --repo OWNER/REPO")
+        from agent_tools.pr_monitor import wait_for_pr
+        return wait_for_pr(args.repo, args.pr, args.interval, args.timeout)
     if not args.run or args.interval == 0 or args.job == "":
         parser.error("run and interval must be positive; job must not be empty")
     repo = ["--repo", args.repo] if args.repo else []

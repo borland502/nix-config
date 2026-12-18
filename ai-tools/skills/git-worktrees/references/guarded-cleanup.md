@@ -1,50 +1,40 @@
 # Guarded cleanup
 
-The workflow owns cache-hosted worktrees under
-`${XDG_CACHE_HOME:-$HOME/.cache}/git-worktrees/`; they are removed for
-merge and discard choices. After the user chooses to merge or discard the
-work, run this from any checkout of the same repository:
+Keep the worktree by default. A merge, a discard choice, a path prefix or
+session binding alone grants no authority to remove it. Preserve detached,
+externally managed, custom-location and unknown worktrees. Never run a
+repository-wide prune or force removal.
+
+Before changing directories, match the original creation record to the
+current checkout. Record its absolute physical path, branch and the **current
+full commit ID** reviewed for merge or discard. A later commit needs review
+again. Use `git worktree list --porcelain -z` when parsing registrations.
+Never derive the target from the main checkout after switching to it.
+
+Run the [shared guard](../scripts/worktree-guard.py) from the verified main
+checkout root in its project environment. Set `GUARD` to the absolute path
+of that trusted skill script and use the [project interpreter](../../shell-pitfalls/references/tool-selection.md).
+First check without removing anything.
 
 ```bash
-set -euo pipefail
-BRANCH_NAME='<same-requested-feature-branch>'
-MODE=merge
-ROOT=$(git worktree list --porcelain |
-  awk '/^worktree / { sub(/^worktree /, ""); print; exit }')
-ROOT=$(cd "$ROOT" && pwd -P)
-GIT_COMMON=$(cd "$ROOT" && cd "$(git rev-parse --git-common-dir)" && pwd -P)
-REPOSITORY=$(printf '%s' "$(basename "$ROOT")" |
-  LC_ALL=C tr -cs '[:alnum:]._-' '-' | cut -c1-80)
-ROOT_HASH=$(printf '%s' "$ROOT" | git hash-object --stdin)
-CACHE_WORKTREE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/git-worktrees"
-CACHE_WORKTREE_ROOT=$(cd "$CACHE_WORKTREE_ROOT" && pwd -P)
-EXPECTED_PARENT="$CACHE_WORKTREE_ROOT/${REPOSITORY}-${ROOT_HASH}"
-EXPECTED_WORKTREE_PATH="$EXPECTED_PARENT/$BRANCH_NAME"
-WORKTREE_PATH=$(cd "$EXPECTED_WORKTREE_PATH" && pwd -P)
-[[ "$WORKTREE_PATH" == "$EXPECTED_WORKTREE_PATH" ]] || {
-  echo "Refusing cleanup through redirected path: $EXPECTED_WORKTREE_PATH" >&2
-  exit 1
-}
-WORKTREE_COMMON=$(cd "$WORKTREE_PATH" &&
-  cd "$(git rev-parse --git-common-dir)" && pwd -P)
-ACTUAL_BRANCH=$(git -C "$WORKTREE_PATH" symbolic-ref -q HEAD || true)
-[[ "$WORKTREE_COMMON" == "$GIT_COMMON" ]] || {
-  echo "Refusing to remove worktree owned by another repository" >&2
-  exit 1
-}
-[[ "$ACTUAL_BRANCH" == "refs/heads/$BRANCH_NAME" ]] || {
-  echo "Refusing to remove worktree on unexpected branch: $ACTUAL_BRANCH" >&2
-  exit 1
-}
-cd "$ROOT"
-case "$MODE" in
-  merge) git worktree remove "$WORKTREE_PATH" ;;
-  discard) git worktree remove --force "$WORKTREE_PATH" ;;
-  *) echo "MODE must be merge or discard" >&2; exit 1 ;;
-esac
-git worktree prune
+"$PYTHON_BIN" "$GUARD" cleanup "$BRANCH_NAME" "$WORKTREE_PATH" --head "$REVIEWED_HEAD"
 ```
 
-This recomputes the root-hash/branch path, rejects symlink redirection, and
-verifies its Git common directory and branch instead of relying on variables
-from the creation turn. Do not remove sibling cache worktrees.
+The guard requires an exact, unlocked registration at the branch path under
+an ignored root `.worktrees/` or `worktrees/`, or under the exact repository
+and root-hash cache directory from [creation](creation-and-binding.md).
+It rejects redirects, repository, branch or commit mismatches, and any
+staged, unstaged, untracked or ignored files. If checks fail, preserve the
+worktree and branch. Report the cause without exposing file contents.
+
+Only when the user explicitly authorized removal of **this checkout**, repeat
+the same command with one of the following endings. It rechecks before removal.
+
+- After a successful merge and passing tests, append
+  `--remove-after merge --base "$BASE_BRANCH"`. The main checkout must still
+  be on that branch and include the reviewed commit.
+- After the user confirmed the exact discard with `discard`, append
+  `--remove-after discard`. This leaves unmerged commits on the branch.
+
+The guard removes only that worktree and keeps its branch. Handle separately
+authorized branch deletion according to [integration choices](../../git-finish-branch/references/integration.md).

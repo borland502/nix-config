@@ -31,7 +31,7 @@ Follow this priority order. Explicit user preference always beats observed files
 
 3. **Otherwise, outside the repository:**
    `${XDG_CACHE_HOME:-$HOME/.cache}/git-worktrees/<repository>-<root-hash>`.
-   The creation block calculates the physical root and collision-safe cache
+   The shared guard calculates the physical root and collision-safe cache
    location itself. This path is deliberately harness-neutral: a Claude session
    and a Copilot session working the same repository must arrive at the same
    directory, so it is never `.../claude/...` or `.../copilot/...`.
@@ -49,67 +49,31 @@ without changing that setting re-splits them.
 
 ## 1b. Create the Worktree
 
-Run this entire block in one shell call so selection state cannot be lost
-between turns. Replace `BRANCH_NAME`; set `PREFERRED_LOCATION` only when
-instructions declare one.
+Run the [shared guard](../scripts/worktree-guard.py) from the main checkout
+root through the approved project environment. Resolve `GUARD` to the absolute
+path of that script in the trusted skill installation. Use the repository's
+[Python interpreter](../../shell-pitfalls/references/tool-selection.md).
+
+Check the intended starting point against local history first. A remote base
+can omit local commits. Use the requested starting revision or the current
+local HEAD by default. Pass each required local commit as a separate
+`--expect` argument. Omit it only when no specific commit is expected.
+Supply `--location "$PREFERRED_LOCATION"` only for a declared parent directory.
 
 ```bash
-set -euo pipefail
-BRANCH_NAME='<requested-feature-branch>'
-PREFERRED_LOCATION=''
-ROOT=$(cd "$(git rev-parse --show-toplevel)" && pwd -P)
-
-if [[ -n "$PREFERRED_LOCATION" ]]; then
-  case "$PREFERRED_LOCATION" in
-    /*) ;;
-    *) PREFERRED_LOCATION="$ROOT/$PREFERRED_LOCATION" ;;
-  esac
-  PREFERRED_LOCATION=$(realpath -m -- "$PREFERRED_LOCATION")
-  case "$PREFERRED_LOCATION/" in
-    "$ROOT/"*)
-      git check-ignore -q "$PREFERRED_LOCATION/" || {
-        echo "Repository-local worktree path is not ignored: $PREFERRED_LOCATION" >&2
-        exit 1
-      }
-      ;;
-  esac
-  LOCATION="$PREFERRED_LOCATION"
-elif git check-ignore -q "$ROOT/.worktrees/"; then
-  # No -d test: an ignored .worktrees/ is created on first use. mkdir -p below
-  # does it. Requiring it to pre-exist is what pushed sessions to the cache.
-  LOCATION="$ROOT/.worktrees"
-elif [[ -d "$ROOT/worktrees" ]] &&
-  git check-ignore -q "$ROOT/worktrees/"; then
-  LOCATION="$ROOT/worktrees"
-else
-  REPOSITORY=$(printf '%s' "$(basename "$ROOT")" |
-    LC_ALL=C tr -cs '[:alnum:]._-' '-' | cut -c1-80)
-  ROOT_HASH=$(printf '%s' "$ROOT" | git hash-object --stdin)
-  CACHE_WORKTREE_ROOT="${XDG_CACHE_HOME:-$HOME/.cache}/git-worktrees"
-  mkdir -p "$CACHE_WORKTREE_ROOT"
-  CACHE_WORKTREE_ROOT=$(cd "$CACHE_WORKTREE_ROOT" && pwd -P)
-  LOCATION="$CACHE_WORKTREE_ROOT/${REPOSITORY}-${ROOT_HASH}"
-  mkdir -p "$LOCATION"
-  LOCATION_PHYSICAL=$(cd "$LOCATION" && pwd -P)
-  [[ "$LOCATION_PHYSICAL" == "$LOCATION" ]] || {
-    echo "Refusing redirected cache parent: $LOCATION" >&2
-    exit 1
-  }
-fi
-
-WORKTREE_PATH="$LOCATION/$BRANCH_NAME"
-mkdir -p "$LOCATION"
-[[ ! -e "$WORKTREE_PATH" && ! -L "$WORKTREE_PATH" ]] || {
-  echo "Refusing existing or redirected worktree path: $WORKTREE_PATH" >&2
-  exit 1
-}
-git worktree add "$WORKTREE_PATH" -b "$BRANCH_NAME"
-WORKTREE_PATH=$(cd "$WORKTREE_PATH" && pwd -P)
-printf 'WORKTREE_PATH=%s\n' "$WORKTREE_PATH"
+"$PYTHON_BIN" "$GUARD" create "$BRANCH_NAME" --base "$START_REVISION" \
+  --expect "$EXPECTED_LOCAL_COMMIT"
 ```
 
-Use that printed absolute path explicitly as the working directory for every
-later shell call. A terminal `cd` does not persist across tool invocations.
+The guard resolves the base once, checks ancestry before creating anything,
+then creates the branch at that exact commit. It verifies the physical path,
+registration, repository, branch and HEAD. If the guard fails, stop and inspect
+the failure. Never reset or remove a partially created checkout automatically.
+
+Record the main checkout, printed absolute `WORKTREE_PATH`, branch and HEAD.
+Confirm these match the request before binding. Local uncommitted edits stay
+in the original checkout. Use the absolute worktree path for every later
+command since a terminal `cd` does not persist across invocations.
 
 ## 1c. Bind the Session to It
 
@@ -133,9 +97,8 @@ worth knowing:
   worktree switch this session. Once the session has switched worktrees, later
   `path` targets are restricted to `.claude/worktrees/`.
 - `ExitWorktree` will **not** remove a worktree entered by `path`; use
-  `action: "keep"` to return. Cleanup stays with the Cleanup block below, which
-  is what you want — the directory is shared with other tools and other
-  harnesses, not owned by one session.
+  `action: "keep"` to return. Use the [guarded cleanup](guarded-cleanup.md)
+  procedure only with explicit removal authorization.
 
 **Copilot CLI and anything else with no native worktree tool:** there is
 nothing to bind. Use the printed `WORKTREE_PATH` as the explicit working

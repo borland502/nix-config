@@ -201,15 +201,15 @@ stub $tmp/agents-home/.local/bin claude '[ "$1" = --version ] && echo "2.1.339 (
 HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
 assert_eq $rc 1
 stub $tmp/agents-home/.local/bin claude '[ "$1" = --version ] && echo "2.1.339 (Claude Code)"; exit 0'
-stub $tmp/agents-home/.local/bin copilot '[ "$1" = --version ] && echo "GitHub Copilot CLI 1.0.121."; exit 0'
+stub $tmp/agents-home/.local/bin copilot '[ "$1" = --version ] && echo "GitHub Copilot CLI 1.0.128."; exit 0'
 HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
 assert_eq $rc 1
-assert_contains "$out" 'requires at least 1.0.122'
-stub $tmp/agents-home/.local/bin copilot '[ "$1" = --version ] && echo "GitHub Copilot CLI 1.0.122-beta.1"; exit 0'
+assert_contains "$out" 'requires at least 1.0.129'
+stub $tmp/agents-home/.local/bin copilot '[ "$1" = --version ] && echo "GitHub Copilot CLI 1.0.129-beta.1"; exit 0'
 HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis
 assert_eq $rc 1
-stub $tmp/agents-home/.local/bin copilot "[ \"\$1\" = --version ] && printf '%s\\n' 'GitHub Copilot CLI 1.0.122.' \"Run '\''copilot update'\'' to check for updates.\"; exit 0"
-stub $tmp/agents-home/.local/bin codex '[ "$1" = --version ] && echo "codex-cli 0.173.0"; exit 0'
+stub $tmp/agents-home/.local/bin copilot "[ \"\$1\" = --version ] && printf '%s\\n' 'GitHub Copilot CLI 1.0.129.' \"Run '\''copilot update'\'' to check for updates.\"; exit 0"
+stub $tmp/agents-home/.local/bin codex '[ "$1" = --version ] && echo "codex-cli 0.178.0"; exit 0'
 ln -sf /bin/sh $p/sh
 stub $p uname 'echo Darwin'
 # The production helper uses the system curl for TLS; substitute only in this copy.
@@ -217,8 +217,8 @@ command sed "s@/usr/bin/curl@curl@" $tmp/bin/update-agent-clis >$tmp/bin/update-
 chmod +x $tmp/bin/update-agent-clis-darwin
 HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis-darwin
 assert_eq $rc 1
-assert_contains "$out" 'requires at least 0.174.0'
-stub $tmp/agents-home/.local/bin codex '[ "$1" = --version ] && echo "codex-cli 0.174.0"; exit 0'
+assert_contains "$out" 'requires at least 0.179.0'
+stub $tmp/agents-home/.local/bin codex '[ "$1" = --version ] && echo "codex-cli 0.179.0"; exit 0'
 HOME=$tmp/agents-home run $p $tmp/bin/update-agent-clis-darwin
 assert_eq $rc 0
 stub $p uname 'echo Linux'
