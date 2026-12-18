@@ -20,7 +20,15 @@ existing workflow. The [vendor installer](https://orm.drizzle.team/docs/drizzle-
 can fetch tools and replace project files. Leave installation to an explicit
 request.
 
-- For schema changes, Kit commands, migration conflicts or upgrades, read
+Identify who owns each database object's migration history before choosing
+a command. Follow trusted project guidance such as a `drizzle-dbmate` skill.
+For clients without project skill discovery, check approved project skill
+directories for `drizzle-dbmate/references/project.md`.
+
+- For dbmate-owned changes, use the [dbmate skill](../dbmate/SKILL.md) for
+  SQL, history, deployment and rollback. Use Drizzle for application mappings,
+  queries and tests. Avoid Kit generation, migration and push for those objects.
+- For Kit-managed migrations, introspection or upgrades, read
   [migration review](references/migrations.md).
 - For naming, query layout, Prettier, SQL and linting, read
   [the style guide](references/style.md).

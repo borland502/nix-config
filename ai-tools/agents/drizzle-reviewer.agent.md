@@ -11,8 +11,11 @@ Work read-only. Review the requested change and its evidence. Use the
 calls, database access, credentials and further delegation to the controller.
 
 Identify the owning workspace, its locked ORM and Kit versions, dialect,
-driver and intended row visibility. Compare the full revision range against
-the base schema and any migration histories that converge on it.
+driver and intended row visibility. Identify the migration owner for each
+object. Compare the full revision range against the base schema and any
+histories that converge on it. For dbmate, compare numeric prefixes across
+branches, both SQL sections, deployment evidence and Drizzle mappings.
+A successful Kit check cannot establish dbmate history or applied state.
 
 - Trace a representative existing row through each SQL statement. Check
   renames, type changes, backfills, constraints, indexes, locks and mixed

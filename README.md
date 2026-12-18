@@ -384,7 +384,10 @@ it to trace existing rows through a column rename and check whether a scoped
 update and its audit entry share a transaction. The
 [migration guide](ai-tools/skills/drizzle-orm/references/migrations.md)
 distinguishes local history checks from testing an upgrade on populated data.
-These tools add no database credentials, automatic hooks or global ORM install.
+When [dbmate](ai-tools/skills/dbmate/SKILL.md) owns the migrations, use it
+for SQL versions, upgrades and recovery. Keep Drizzle mappings and queries
+aligned with the database. A TypeScript-only alias can leave the database
+unchanged. These tools add no credentials, automatic hooks or database clients.
 
 ### MCP tools and skill evaluations
 

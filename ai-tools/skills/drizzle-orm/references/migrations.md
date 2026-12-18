@@ -2,6 +2,12 @@
 
 ## Choose the operation
 
+Confirm migration ownership first. If another tool owns the SQL, use its
+history and release process. For example, [dbmate](../../dbmate/SKILL.md)
+tracks numeric versions. A Kit check cannot validate that history. When
+using Kit for introspection only, verify the schema filters and compare
+output in isolation before incorporating any changes.
+
 Identify the environment and authorization before the first database operation.
 Use the existing project command, working directory and config. Inspect what
 a script actually runs, including pre- and post-scripts. A config can execute
