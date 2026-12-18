@@ -34,7 +34,7 @@ Avoid a blanket `--force` because it overwrites every drifted file silently.
 ## External sources and templates
 
 Git externals under `~/.local/src/` are declared in
-[.chezmoiexternal.toml.tmpl](../../../chezmoi/.chezmoiexternal.toml.tmpl).
+`<nix-config>/chezmoi/.chezmoiexternal.toml.tmpl`.
 They refresh every `720h`. For adding one, forcing a scoped refresh, or
 debugging a Go template without applying it, read
 [project externals and templates](references/externals-and-templates.md).
@@ -43,12 +43,12 @@ debugging a Go template without applying it, read
 
 This repository is public. Keep work files under `chezmoi/Development/**`
 encrypted with age as `encrypted_<name>`. When `~/.config/sops/age/keys.txt`
-exists, the [Home Manager hook](../../../home-manager/common.nix) configures
+exists, the Home Manager hook in `<nix-config>/home-manager/common.nix` configures
 the age identity in `~/.config/chezmoi/chezmoi.toml` and derives the recipient
 for encryption.
 
 Keep endpoints and tokens in SOPS-encrypted `secrets/*.yaml`. Wire them
-through [sops-nix](../../../home-manager/modules/sops.nix) for decryption
+through sops-nix in `<nix-config>/home-manager/modules/sops.nix` for decryption
 at activation. See [sec-sops-encrypt](../sec-sops-encrypt/SKILL.md).
 
 ## Offline references

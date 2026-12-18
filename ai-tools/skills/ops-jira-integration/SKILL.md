@@ -8,7 +8,7 @@ metadata:
 # Jira Integration Skill
 
 Prefer direct REST API calls with configured tokens, as specified in the
-[agent defaults](../../../chezmoi/dot_config/instructions/agent-defaults.md).
+agent defaults in `<nix-config>/chezmoi/dot_config/instructions/agent-defaults.md`.
 Use the MCP alternative only when already configured for this user.
 
 ## Reads Don't Need This Skill
@@ -50,7 +50,7 @@ hostname back into this repo.
 ## Credentials
 
 Sops-decrypted at activation (preferred over env vars); populated by
-[home-manager/modules/sops.nix](../../../home-manager/modules/sops.nix) when
+`<nix-config>/home-manager/modules/sops.nix` when
 `~/.config/sops/age/keys.txt` is present. See
 [sec-credentials](../sec-credentials/SKILL.md) for lookup precedence.
 

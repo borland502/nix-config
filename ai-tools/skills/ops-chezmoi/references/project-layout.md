@@ -73,7 +73,7 @@ chezmoi target-path chezmoi/dot_config/foo/bar.toml  # target file produced by t
 
 ## Re-init after moving the repo
 
-If the repo path changes, the activation hook in `common.nix` re-points chezmoi automatically *after* the next `task switch`. Until then, run `task chezmoi-init` (defined in [taskfile.yaml](../../../../taskfile.yaml)) to update the chezmoi source pointer manually:
+If the repo path changes, the activation hook in `common.nix` re-points chezmoi automatically *after* the next `task switch`. Until then, run `task chezmoi-init` (defined in `<nix-config>/taskfile.yaml`) to update the chezmoi source pointer manually:
 
 ```bash
 task chezmoi-init

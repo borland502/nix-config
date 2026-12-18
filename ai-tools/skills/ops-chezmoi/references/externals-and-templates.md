@@ -2,7 +2,7 @@
 
 ## Externals
 
-External git repos live under `~/.local/src/`. They are declared in [chezmoi/.chezmoiexternal.toml.tmpl](../../../../chezmoi/.chezmoiexternal.toml.tmpl) and refreshed every `720h` (~1 month). To force a refresh sooner, run:
+External git repos live under `~/.local/src/`. They are declared in `<nix-config>/chezmoi/.chezmoiexternal.toml.tmpl` and refreshed every `720h` (~1 month). To force a refresh sooner, run:
 
 ```bash
 chezmoi apply --refresh-externals ~/.local/src
@@ -11,7 +11,7 @@ chezmoi apply --refresh-externals ~/.local/src
 Two groups of externals are managed:
 
 1. **Go CLI sources** — `go-sea`. Built into `~/.local/bin` by `chezmoi/run_install-go-tools.sh.tmpl` on every apply. `wordgen` and `gopwgen` used to live here; they build from the flake (`pkgs/`) now, and `.chezmoiremove` deletes the stale `~/.local/bin` copies that would otherwise shadow the Nix binaries.
-2. **AI-tools sources** — `anthropic-skills`, `superpowers`, `everything-claude-code`, `webmaton`, `angular-skills`. Read by the `/reconcile-audit` command when auditing or re-syncing `ai-tools/`. The Anthropic checkout is also registered as a separate Claude Code marketplace by [Home Manager agent tooling](../../../../home-manager/modules/agent-tooling.nix).
+2. **AI-tools sources** — `anthropic-skills`, `superpowers`, `everything-claude-code`, `webmaton`, `angular-skills`. Read by the `/reconcile-audit` command when auditing or re-syncing `ai-tools/`. The Anthropic checkout is also registered as a separate Claude Code marketplace by Home Manager agent tooling in `<nix-config>/home-manager/modules/agent-tooling.nix`.
 
 See [the external schema](chezmoiexternal.md) for the full schema (all 25+ entry fields).
 
@@ -45,7 +45,7 @@ chezmoi cat ~/.config/some-templated-file
 
 ## Add a new external repo
 
-1. Edit [chezmoi/.chezmoiexternal.toml.tmpl](../../../../chezmoi/.chezmoiexternal.toml.tmpl) and add a new entry.
+1. Edit `<nix-config>/chezmoi/.chezmoiexternal.toml.tmpl` and add a new entry.
 
    ```toml
    [".local/src/<name>"]
