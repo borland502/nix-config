@@ -28,10 +28,17 @@
 #             manager actually spends its time: listing roms/mame (5641 files)
 #             took 0.11s over SMB vs 0.23-0.32s over SFTP, and a stat-heavy
 #             recursive listing 0.24s vs 0.89s. Bulk throughput is a tie — both
-#             saturate gigabit at ~100 MiB/s. NOTE this couples the mount to the
-#             share being guest-readable; if system.security.enabled is ever set
-#             in batocera.conf, switch this remote to sftp (the host already
-#             has gesftpserver, and the remoting key already authenticates).
+#             saturate gigabit at ~100 MiB/s.
+#             Authenticates as root, not guest: Batocera 44 stops mapping
+#             unknown usernames to guest, which would break a user=guest remote.
+#             root is the only Samba account, and /etc/init.d/S35securepasswd
+#             re-seeds it at every boot from the root password. With
+#             system.security.enabled unset, that password is always
+#             Batocera's documented default root password, and an
+#             smbpasswd change would not survive a reboot. If security is ever
+#             enabled, the password becomes the generated one: put it in sops,
+#             or switch this remote to sftp (the host already has gesftpserver,
+#             and the remoting key already authenticates).
 #
 #   alisaie:  the Synology NAS. Mounted at the SERVER root, not a share: the
 #             rclone smb backend exposes shares as top-level directories, so a
@@ -49,8 +56,9 @@
 #             (NT_STATUS_ACCESS_DENIED) and there is no homes/jhettenh dir.
 #
 # Requires the named remote to exist. gdrive: comes from setup-gdrive-remote;
-# caitsith: is secret-free and can be recreated with
-#   rclone config create caitsith smb host=192.168.2.80 user=guest
+# caitsith: authenticates with Batocera's default root password (see above):
+#   rclone config create caitsith smb host=192.168.2.80 user=root pass=<default>
+# rclone obscures pass= itself.
 # alisaie: needs the sops credential, so it is recreated with
 #   u=$(sops -d secrets/alisaie.yaml | yq -r .alisaie.smb_user)
 #   p=$(sops -d secrets/alisaie.yaml | yq -r .alisaie.smb_password)
@@ -275,7 +283,7 @@ fi
 if ! rclone listremotes 2>/dev/null | grep -qx "${remote_name}:"; then
 	print -u2 "rclone-mount: rclone remote '${remote_name}:' is not configured."
 	print -u2 "  gdrive:   run setup-gdrive-remote (needs a TTY; opens a browser)."
-	print -u2 "  caitsith: rclone config create caitsith smb host=192.168.2.80 user=guest"
+	print -u2 "  caitsith: rclone config create caitsith smb host=192.168.2.80 user=root pass=<Batocera default root password>"
 	print -u2 "  alisaie:  needs the sops-managed credential — see the header of this"
 	print -u2 "            script for the two-line recreate."
 	exit 1
