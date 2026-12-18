@@ -109,6 +109,13 @@ Terminal must have the required Privacy & Security permission. An embedded
 agent terminal or allocated pseudoterminal (PTY) doesn't provide the same
 application context.
 
+Home Manager sets Visual Studio Code as Finder's default for `.md`,
+`.markdown` and `.py` after installing the app. If macOS requests confirmation,
+approve the association. This leaves ordinary text files and VS Code's
+preview settings alone. If a particular file opens elsewhere, inspect
+[Get Info → Open with](https://support.apple.com/guide/mac-help/mh35597/mac)
+in Finder for a file-specific override.
+
 ### Native Windows
 
 Use PowerShell with Git, go-task, and a checkout of this repository available.

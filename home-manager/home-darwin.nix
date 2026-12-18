@@ -136,6 +136,17 @@
     mkdir -p "$out/bin"
     "$CC" -Wall -Wextra -O2 -o "$out/bin/set-default-browser" ${setDefaultBrowserSource} -framework CoreServices -framework CoreFoundation
   '';
+  vscodeDefaults = pkgs.runCommandCC "set-vscode-defaults" {} ''
+    mkdir -p "$out/bin"
+    "$CC" -Wall -Wextra -O2 -fobjc-arc -fblocks -mmacosx-version-min=12.0 \
+      ${./lib/set-vscode-defaults.m} -o "$out/bin/set-vscode-defaults" \
+      -framework Foundation -framework AppKit -framework UniformTypeIdentifiers
+  '';
+  darwinApps = config.targets.darwin;
+  appsDirectory =
+    if darwinApps.copyApps.enable
+    then darwinApps.copyApps.directory
+    else darwinApps.linkApps.directory;
   # mermaid-cli drives headless Chrome through puppeteer, but nixpkgs only wires
   # PUPPETEER_EXECUTABLE_PATH into the mmdc wrapper when chromium is available
   # on the host platform — and chromium has no darwin build. The stock package
@@ -610,6 +621,13 @@ in {
               "$lsregister" -f "$app" >/dev/null 2>&1 || true
             done
           fi
+        fi
+      '';
+
+      setVSCodeDefaults = lib.hm.dag.entryAfter ["copyApps" "linkGeneration" "pruneStaleAppRegistrations"] ''
+        if ! run ${vscodeDefaults}/bin/set-vscode-defaults --apply \
+          "$HOME"/${lib.escapeShellArg appsDirectory}"/Visual Studio Code.app"; then
+          echo "Could not set all VS Code defaults. Check Open With in Finder and accept any macOS prompt." >&2
         fi
       '';
 
