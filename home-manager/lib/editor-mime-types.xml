@@ -9,6 +9,10 @@
   <mime-type type="text/tsx">
     <glob pattern="*.tsx" weight="80"/>
   </mime-type>
+  <!-- Older shared MIME databases omit the CommonJS extension. -->
+  <mime-type type="text/javascript">
+    <glob pattern="*.cjs"/>
+  </mime-type>
   <mime-type type="text/jsx">
     <glob pattern="*.jsx"/>
   </mime-type>

@@ -80,10 +80,14 @@ class EditorDefaults(unittest.TestCase):
             "application/ld+json",
             "application/geo+json",
             "application/x-fishscript",
+            "application/x-csh",
+            "text/x-csh",
         ):
             self.assertEqual(self.handlers.get(mime), "editor", mime)
         types = ET.parse(EXTRA_TYPES).getroot()
-        self.assertTrue(len(types))
+        self.assertIn(
+            "*.cjs", {g.attrib["pattern"] for g in types.iterfind(".//{*}glob")}
+        )
         for item in types:
             mime = item.attrib["type"]
             self.assertEqual(self.handlers.get(mime), "editor", mime)
