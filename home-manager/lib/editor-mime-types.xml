@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <!-- Prefer TypeScript to translation, map and transport-stream globs. -->
+  <mime-type type="application/typescript">
+    <glob pattern="*.ts" weight="80"/>
+    <glob pattern="*.mts" weight="80"/>
+    <glob pattern="*.cts" weight="80"/>
+  </mime-type>
+  <mime-type type="text/tsx">
+    <glob pattern="*.tsx" weight="80"/>
+  </mime-type>
+  <mime-type type="text/jsx">
+    <glob pattern="*.jsx"/>
+  </mime-type>
+  <!-- Scope this override to M2TS. video/mp2t also covers Blu-ray metadata. -->
+  <mime-type type="video/x-m2ts">
+    <sub-class-of type="video/mp2t"/>
+    <glob pattern="*.m2ts" weight="80"/>
+  </mime-type>
+  <mime-type type="text/x-shellscript">
+    <glob pattern="*.bash"/>
+    <glob pattern="*.zsh"/>
+    <glob pattern="*.ksh"/>
+  </mime-type>
+  <mime-type type="text/x-csh">
+    <glob pattern="*.tcsh"/>
+  </mime-type>
+  <mime-type type="application/x-plist">
+    <glob pattern="*.plist"/>
+  </mime-type>
+  <mime-type type="application/jsonc">
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.jsonc"/>
+  </mime-type>
+  <mime-type type="application/x-ndjson">
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.ndjson"/>
+    <glob pattern="*.jsonl"/>
+    <glob pattern="*.jsonlines"/>
+  </mime-type>
+  <mime-type type="application/topo+json">
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.topojson"/>
+  </mime-type>
+  <mime-type type="application/json-seq">
+    <glob pattern="*.jsonseq"/>
+    <glob pattern="*.json-seq"/>
+  </mime-type>
+</mime-info>
