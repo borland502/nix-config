@@ -421,11 +421,62 @@ the nix-config repo.
   (`gdrive:42245/dotfiles`) with rclone, on a daily scheduled agent
   (`home-manager/modules/gdrive-sync.nix`). Secrets (sops, sops-nix's decrypted
   mirrors, ops-agent, gh, kion, aws, browser token stores) and large
-  regenerable state (caches, nix-managed trees, agent worktrees) are excluded;
-  the same pattern list also purges those paths from the remote. Flags:
-  `--dry-run`, `--verbose`, `--if-stale HOURS`, `--allow-local-delete`.
-  Requires the `gdrive:` rclone remote — see `setup-gdrive-remote` below; it
-  exits non-zero with instructions when the remote is missing.
+  regenerable state stay out of the dotfile copy. The cleanup pass removes
+  those paths from the remote dotfiles tree. Options include `--dry-run`,
+  `--verbose`, `--if-stale HOURS` and `--allow-local-delete`. See
+  `setup-gdrive-remote` below for configuring the remote.
+
+  A separate additive rclone crypt pass backs up eligible files from
+  `~/.cache/{claude,codex,copilot}` and SQLite snapshots of `agent-scan-index`
+  with the matching search key. Shared directories are copied once. Session
+  logs, raw captures, runtime state, known credential files, symlinks and
+  individual artifacts over 1 GiB stay local. The backup encrypts file names
+  and contents. Keep a separate recovery copy of the age identity used by
+  SOPS. Losing that identity can make the backups unrecoverable.
+
+  Each installation uses its own `encrypted-*` directory under
+  `agent-cache/<name>` beside `dotfiles` on Drive. The suffix is the first
+  24 hex digits of the SHA-256 digest of
+  `~/.local/state/gdrive-sync/agent-cache.sops`. Files missing from a computer
+  stay on Drive. Replaced files move to `versions/<time-id>`. Each distinct
+  index set gets an immutable `snapshots/<digest>` directory with a checksum
+  list published last. There is no automatic pruning. Older cache directories
+  under `dotfiles/.cache` are protected from cleanup by this version.
+
+  To recover, set `bucket` to the chosen installation's rclone path. Run
+  the following with `part` unset to list available directories. Then set
+  `part` to `current`, `versions/<time-id>` or `snapshots/<digest>` and repeat.
+  Only the selected directory is copied into a new private location.
+  The dotfiles restore flag skips these backups.
+
+  ```sh
+  (
+    set -eu
+    umask 077
+    export SOPS_AGE_KEY_FILE="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
+    dest=$(mktemp -d)
+    rclone copyto "${bucket:?}/key.sops" "$dest/key.sops"
+    export RCLONE_CRYPT_REMOTE="$bucket/data"
+    RCLONE_CRYPT_PASSWORD=$(sops decrypt --input-type binary --output-type binary "$dest/key.sops")
+    export RCLONE_CRYPT_PASSWORD
+    if [ -z "${part:-}" ]; then
+      rclone lsf :crypt: --dirs-only -R --max-depth 2
+      exit
+    fi
+    rclone copy ":crypt:$part" "$dest/restored"
+    case "$part" in
+      snapshots/*)
+        (cd "$dest/restored" && sha256sum -c SHA256SUMS)
+        ;;
+    esac
+    printf 'Recovered files in %s\n' "$dest/restored"
+  )
+  ```
+
+  Keep each verified snapshot in its own directory (0700, files 0600).
+  Use `cache-scan --history search WORD --include-snapshot DIR` to search
+  local and restored history together. The index locates original messages.
+  Recovery of the index alone cannot reconstruct missing transcripts.
 - **`setup-gdrive-remote`** — One-time per-host bootstrap for the `gdrive:`
   rclone remote `sync-to-gdrive` depends on. Reads the OAuth client
   credentials from the sops-encrypted `secrets/rclone-gdrive.json` (never onto

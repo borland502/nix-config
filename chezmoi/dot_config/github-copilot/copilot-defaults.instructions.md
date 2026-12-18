@@ -137,7 +137,7 @@ Prefer these over ad-hoc one-liners; full usage docs in agent-reference.md:
   `gh api graphql` (see gh-graphql-jq-pipelines skill)
 - `jira-my-tickets` — open Jira tickets assigned to the current user
 - `cache-scan` — terse scan of recent agent session logs (token-lean output)
-- `sync-to-gdrive` — unison sync of dotfiles to Google Drive (darwin)
+- `sync-to-gdrive` — rclone backup of dotfiles and encrypted agent caches
 - `toggle-browser` — toggle macOS default browser (darwin)
 
 Hook/automation scripts (`log-bash.sh`, `log-skill.sh`, `log-thinking.sh`,

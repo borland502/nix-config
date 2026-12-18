@@ -1,5 +1,5 @@
 #!/usr/bin/env -S zsh -f
-# sync-to-gdrive — back up ~/.config and ~/.local to Google Drive via rclone.
+# sync-to-gdrive — back up dotfiles and encrypted agent caches via rclone.
 #
 # Replaces the earlier unison + mounted-drive (Library/CloudStorage) approach
 # with the `gdrive:` rclone remote: network transfer, no mount required, so it
@@ -11,7 +11,9 @@
 #     instead of a request per directory. Other tuning flags did nothing.
 #   * The real win is NOT scanning the regenerable bulk at all: .local/bin,
 #     .local/share (Steam, fonts, docker rootless data, …), .local/src,
-#     .local/pipx, .config/nix, and every cache are filtered out.
+#     .local/pipx, .config/nix, and .cache are filtered out of the main copy.
+#   * A separate encrypted pass backs up the agent scan index and eligible
+#     Claude, Codex and Copilot artifacts. Restore these separately with crypt.
 #
 # What is skipped (omitted from upload):
 #   * Secrets (sops/ops-agent/confluence/gkion/technitiumdns-cli/gh/rclone and
@@ -19,7 +21,7 @@
 #     stores, and agent session transcripts.
 #   * ~/gdrive and ~/"Google Drive" — the backup target itself, reached through
 #     an rclone FUSE mount (Linux) or the Drive Desktop client (darwin).
-#   * Large regenerable dirs (nix, nvm, agent caches, colima VM disks, Discord
+#   * Large regenerable dirs (nix, nvm, agent runtimes, colima VM disks, Discord
 #     native modules, .local/{bin,share,lib,src,pipx}).
 #   * Steam and docker config/data (.config/{steam,Steam,docker}; Steam & docker
 #     rootless data already fall under .local/share).
@@ -140,7 +142,7 @@ done
 # Checked before anything else: a scheduler-driven no-op should cost one stat,
 # not the 20s remote-reachability probe below. Backup direction only — a restore
 # is always an explicit, deliberate act and never consults the stamp.
-if ((if_stale > 0 && !allow_local_delete)); then
+if ((if_stale > 0 && ! allow_local_delete)); then
 	if [[ -r "$stamp_file" ]]; then
 		last_success="$(<"$stamp_file")"
 		now="$(date +%s)"
@@ -522,6 +524,7 @@ junk_patterns=(
 # protects a path from the purge pass below. Adding one exempts the path from
 # deletion; removing one hands it to `rclone delete` on the very next run.
 keep_patterns=()
+agent_caches=(claude codex copilot)
 
 # Local paths that are not part of this machine: ~/gdrive is the Drive itself —
 # an rclone FUSE mount on Linux, a symlink into ~/Library/CloudStorage on darwin
@@ -554,6 +557,11 @@ done
 for p in "${keep_patterns[@]}"; do
 	print -r -- "+ $p" >>"$sync_filter"
 	print -r -- "- $p" >>"$purge_filter"
+done
+# Preserve pre-existing cache backups from other machines. This is a purge
+# exception only. Never include these paths in the plaintext dotfile copy.
+for name in agent-scan-index "${agent_caches[@]}"; do
+	print -r -- "- /.cache/$name/**" >>"$purge_filter"
 done
 for p in "${junk_patterns[@]}"; do
 	print -r -- "- $p" >>"$sync_filter"
@@ -605,7 +613,7 @@ fi
 #
 # Backup direction only: on restore the source is the remote, which has no
 # symlinks to stat.
-if ((!allow_local_delete)); then
+if ((! allow_local_delete)); then
 	rclone lsf "$src_root" -R -L --filter-from "$sync_filter" \
 		--max-size "$max_size" --ignore-errors >/dev/null 2>"$scan_errors" || true
 
@@ -631,7 +639,7 @@ print "  to:   $sync_dst"
 print "  log:  $log_file"
 
 # ── Confirmation gate for the unsafe direction ────────────────────────────────
-if ((allow_local_delete && !dry_run)); then
+if ((allow_local_delete && ! dry_run)); then
 	print -u2 ""
 	print -u2 "  !!! RESTORE can DELETE local files under ~/.config and ~/.local that are"
 	print -u2 "      not present on the remote. Re-run with --dry-run first to preview."
@@ -642,6 +650,114 @@ if ((allow_local_delete && !dry_run)); then
 		exit 130
 	fi
 fi
+
+# Keep the cache exception separate from the -L dotfile copy and restore.
+# A sibling of dotfiles is safe from older hosts that purge all of .cache.
+backup_agent_caches() (
+	umask 077
+	local scratch name src db bucket recipient password digest snapshot target version
+	local identity="${SOPS_AGE_KEY_FILE:-$HOME/.config/sops/age/keys.txt}"
+	local envelope="${stamp_file:h}/agent-cache.sops"
+	scratch="$(mktemp -d -t rclone-agent-cache.XXXXXX)"
+	trap 'rm -rf -- "$scratch"' EXIT
+	cd "$scratch"
+
+	# Apply the regular exclusions at each source root, plus cache-specific
+	# captures, session state and common credential files (including archives).
+	for p in "${junk_patterns[@]}" '**/runtime/**' \
+		'**/session-state/**' '**/sessions/**' '**/.ssh/**' '**/.aws/**' \
+		'**/.gnupg/**' '**/secrets/**' '**/.venv/**' 'session_*.log*' '*.log.*' \
+		'*.kdbx*' '*.pem*' '*.key*' '*.p12*' '*.pfx*' '.env*' \
+		'*cookie*' '*headers*' '*credentials*' 'auth.json*' '*token*' 'id_*'; do
+		print -r -- "- $p"
+		# **/ needs a directory before the slash. Match top-level copies too.
+		if [[ $p == \*\*/* ]]; then
+			print -r -- "- /${p#\*\*/}"
+		fi
+	done >filters
+
+	# A single random crypt password per installation, wrapped for recovery
+	# with the existing age identity. Only its SOPS envelope goes to Drive.
+	if [[ ! -r "$identity" ]]; then
+		# The log directory alone does not require a backup identity.
+		for name in "${agent_caches[@]}"; do
+			src="$HOME/.cache/$name"
+			[[ -d "$src" && ! -L "$src" ]] || continue
+			rclone lsf "$src" -R --files-only --skip-links --copy-links=false \
+				--ignore-case --filter-from filters --max-size "$max_size" >eligible
+			[[ ! -s eligible ]] || break
+		done
+		if [[ ! -s eligible && ! -d "$HOME/.cache/agent-scan-index" ]]; then
+			exit 0
+		fi
+		print -u2 "sync-to-gdrive: missing age identity for encrypted agent cache backup"
+		exit 1
+	fi
+	if [[ ! -f "$envelope" ]]; then
+		recipient="$(age-keygen -y "$identity")"
+		head -c 32 /dev/urandom | base64 | rclone obscure - |
+			sops encrypt --filename-override cache-key.bin --age "$recipient" --input-type binary --output-type binary >key.sops
+		if ((dry_run)); then
+			envelope="$scratch/key.sops"
+		else
+			mkdir -p "${stamp_file:h}"
+			mv -n key.sops "$envelope"
+		fi
+	fi
+	password="$(SOPS_AGE_KEY_FILE="$identity" sops decrypt --input-type binary --output-type binary "$envelope")"
+	[[ -n "$password" ]] || exit 1
+	digest="$(sha256sum <"$envelope")"
+
+	# Symlinked agents share the real directory. Never follow links to
+	# arbitrary files, including links underneath a real cache root.
+	version="$(date -u +%Y%m%dT%H%M%SZ)-${scratch##*.}"
+	for name in agent-scan-index "${agent_caches[@]}"; do
+		src="$HOME/.cache/$name"
+		[[ -d "$src" && ! -L "$src" ]] || continue
+		if [[ $name == agent-scan-index ]]; then
+			# SQLite's online backup includes committed WAL pages. Stage only
+			# the two databases and the paired search key, never live sidecars.
+			mkdir index
+			for db in scan.sqlite3 history.sqlite3; do
+				[[ -f "$src/$db" && ! -L "$src/$db" ]] || continue
+				# SQLite may need to recreate shared memory for a closed WAL
+				# database. Allow that without creating a missing source or writing rows.
+				sqlite3 -init /dev/null -nofollow "file:${src:A}/$db?mode=rw" \
+					'.timeout 5000' 'PRAGMA query_only=ON;' ".backup index/$db"
+			done
+			if [[ -f index/history.sqlite3 ]]; then
+				if [[ ! -f "$src/history.key" || -L "$src/history.key" ]]; then
+					print -u2 "sync-to-gdrive: missing or linked index search key"
+					exit 1
+				fi
+				cp -p "$src/history.key" index/
+			fi
+			[[ -f index/scan.sqlite3 || -f index/history.sqlite3 ]] || continue
+			# Content-address the full set so a smaller index or new key cannot
+			# supersede a previous pair. An unchanged set reuses its snapshot.
+			(cd index && sha256sum -- *.sqlite3 history.key(N)) >SHA256SUMS
+			snapshot="$(sha256sum <SHA256SUMS)"
+			target=":crypt:snapshots/${snapshot%% *}"
+		fi
+		bucket="${remote_base%/*}/agent-cache/$name/encrypted-${digest[1,24]}"
+		print "sync-to-gdrive: encrypted backup of $name"
+		rclone copyto "$envelope" "$bucket/key.sops" --immutable "${base_args[@]}"
+		(
+			export RCLONE_CRYPT_REMOTE="$bucket/data" RCLONE_CRYPT_PASSWORD="$password"
+			if [[ $name == agent-scan-index ]]; then
+				# Publish the checksum list last. A partial copy can be resumed.
+				rclone copy index "$target" --immutable --size-only "${base_args[@]}"
+				rclone copyto SHA256SUMS "$target/SHA256SUMS" --immutable --size-only "${base_args[@]}"
+			else
+				# copy leaves missing files alone. Move only replaced originals
+				# to a unique encrypted version directory on the same remote.
+				rclone copy "$src" :crypt:current --backup-dir ":crypt:versions/$version" \
+					--skip-links --copy-links=false --ignore-case --filter-from filters \
+					--max-size "$max_size" "${base_args[@]}"
+			fi
+		)
+	done
+)
 
 # ── Run ───────────────────────────────────────────────────────────────────────
 print "sync-to-gdrive: starting at $(date -Iseconds)"
@@ -661,6 +777,7 @@ else
 	# remote, so a file missing from this host (or pushed by another machine) is
 	# preserved. Adds/updates only.
 	rclone copy "$sync_src" "$sync_dst" "${xfer_args[@]}"
+	backup_agent_caches
 
 	# Pass 2 — purge junk from the remote (remote-only; size-agnostic). This is
 	# the only place a backup run deletes anything, and only ever on gdrive.
@@ -671,7 +788,7 @@ else
 	# this line if either pass failed, so a failed run stays "stale" and the
 	# next opportunistic trigger retries it. A dry-run transferred nothing and
 	# must not suppress the real one.
-	if ((!dry_run)); then
+	if ((! dry_run)); then
 		mkdir -p "${stamp_file:h}"
 		print -r -- "$(date +%s)" >"$stamp_file"
 	fi

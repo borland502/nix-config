@@ -1,6 +1,6 @@
 # Unison profile: sync dotfiles to Google Drive
 # Usage: unison gdrive-dotfiles
-#   or:  sync-to-gdrive
+# Use sync-to-gdrive for the scheduled backup and encrypted agent caches.
 
 root = /Users/42245
 root = /Users/42245/Library/CloudStorage/GoogleDrive-jhettenh@gmail.com/My Drive/42245/dotfiles
@@ -8,7 +8,9 @@ root = /Users/42245/Library/CloudStorage/GoogleDrive-jhettenh@gmail.com/My Drive
 # ── Paths to sync ──────────────────────────────────────────────────────────────
 path = .config
 path = .local
-path = .cache/copilot
+# The rclone helper encrypts the caches. Its state belongs to this host.
+ignore = Path .cache
+ignore = Path .local/state/gdrive-sync
 
 # ── SECURITY: never sync private keys or decrypted secrets ────────────────────
 ignore = Path .config/sops
@@ -50,8 +52,7 @@ ignore = Path .local/pipx
 ignore = Name .tmp.driveupload
 # Unison log files shouldn't be synced (avoid self-modification errors)
 ignore = Name unison-gdrive.log
-# Canonical agent session logs may contain secret VALUES from redacted reasoning;
-# keep them on local disk only (they live under .cache/<agent>, which IS synced).
+# Canonical agent session logs may contain secrets and must stay local.
 ignore = Name session_*.log
 ignore = Name session_*.log.zst
 # Raw native transcripts, hook payloads and runtime caches stay local.
