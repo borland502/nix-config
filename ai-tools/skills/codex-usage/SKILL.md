@@ -23,6 +23,15 @@ reuse a snapshot from an earlier reset period.
 The dashboard at `https://chatgpt.com/codex/settings/usage` is authoritative and
 may refresh after a short delay.
 
+## Daily readings on macOS
+
+The user LaunchAgent runs [codex_daily.py](scripts/codex_daily.py)
+using this skill's read-only meter. Compare readings in
+`~/.local/state/codex-usage/daily.json` for historical usage. Report
+the actual interval and label the difference as account-wide. Concurrent
+sessions share the meter. A null delta means no comparable baseline.
+For current usage, perform the live lookup above.
+
 ## Safety
 
 - Use only `account/rateLimits/read`. Never call

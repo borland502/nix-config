@@ -353,6 +353,18 @@ the repository's default branch. In an interactive Codex session, open
 Use the [codex-usage skill](ai-tools/skills/codex-usage/SKILL.md) when a
 script needs structured usage data.
 
+On macOS, the `org.nix-community.home.codex-usage` user LaunchAgent
+checks account usage at 00:05 local time and catches up at login. It
+requests a desktop notification on the first reading at or above 80%
+of the monthly allowance in each reset period. Allow notifications for
+the script in macOS if prompted.
+
+See `~/.local/state/codex-usage/daily.json` for readings. Each `delta`
+covers the interval from `since` to `observed_at` across all sessions.
+The first reading, a reset or a lower counter starts a new baseline.
+Run `jq '.[-1]' ~/.local/state/codex-usage/daily.json` for the latest
+entry. For a failed check, see `~/.cache/codex-usage.launchd.log`.
+
 The configured session default is the high tier. Claude uses the `opus` alias
 without versioned alias overrides. Copilot's default and a fresh Codex config
 use the `sol` family. The `terra` and `luna` families provide the mid and low tiers.
