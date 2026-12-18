@@ -18,7 +18,7 @@
   `~/.config/codex` and `~/.codex`, deduplicated by real path. Its errors,
   prompts, and decisions work without a cache log, including `--session ID`.
   Additional Claude/Copilot tool/diff enrichment joins cache logs by session id. Read-only — no
-  model calls, no credits. Needs `jq` and Python standard library.
+  model calls, no credits. Needs `jq` and the [Python](../../shell-pitfalls/references/tool-selection.md) standard library.
 - `--diffs` implies `-t` and additionally reconstructs the exact edits — Claude
   from the transcript's verbatim `old_string`/`new_string`, Copilot from the
   `apply_patch` V4A payloads. Capped by `--limit`; behind its own flag because
@@ -31,7 +31,7 @@
   failing?"), not
   single-session debugging. Heuristic — the log has no exit codes; records
   whose command is itself a log sweep are excluded, but real output quoting a
-  marker still counts. Treat counts as leads. Needs `python3`.
+  marker still counts. Treat counts as leads. Keep the selected `python3` first on PATH.
 - `--audit` review recurring operational waste in one pass. It defaults to 30
   days and separates `ACTUAL TOOL ERRORS`, `HEURISTIC FAILURE SIGNALS`, and
   recursively discovered `SCRIPT ARTIFACT FAMILIES`. Dependency/build trees

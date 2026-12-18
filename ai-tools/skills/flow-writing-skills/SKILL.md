@@ -61,8 +61,11 @@ only when relevant; use a narrow correction supported by the observed behavior.
 
 ## Validate each skill before delivery
 
-Run the skill-creator bundled `scripts/quick_validate.py SKILL_DIRECTORY` and
-the repository's reference, Markdown, model-agnostic and context-budget checks.
+[Select the Python interpreter](../shell-pitfalls/references/tool-selection.md) with PyYAML
+and run `"$PYTHON_BIN" scripts/quick_validate.py SKILL_DIRECTORY` from the
+skill-creator directory. Use the same interpreter for Python examples in
+any authoring reference and honor the project's dependencies.
+Run the repository's reference, Markdown, model-agnostic and context-budget checks.
 Execute new scripts in isolated fixtures. Test realistic forward scenarios with
 the revised skill and record limits alongside observed outcomes. Re-test any
 supported correction; retain no untested instruction change.

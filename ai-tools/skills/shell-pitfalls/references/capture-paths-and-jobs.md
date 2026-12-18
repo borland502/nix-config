@@ -75,7 +75,7 @@ then resolves against the wrong parent:
 # Call 1
 cd /repo/root && ./do-thing
 # Call 2 — assumes call 1's cwd persisted
-cd audits/rc-validation && pytest
+cd audits/rc-validation && "$PYTHON_BIN" -m pytest
 # → "(eval):cd:1: no such file or directory: audits/rc-validation"
 ```
 
@@ -91,24 +91,14 @@ GitHub Actions use `monitor-gh-run RUN_ID`. Do not busy-spin or prepend a long
 foreground sleep to a status check. Keep the job ID and explicit cwd so a later
 turn can resume monitoring without restarting the job.
 
-## The nix `python3` / `node` have no third-party libraries
+## Missing third-party modules
 
-The interpreters on `PATH` come from the nix profile with a bare stdlib. An
-inline script that imports anything external dies at the import:
+Check the [Python selection](tool-selection.md) and the dependencies in the
+active project shell. A bare interpreter may have only the standard
+library. A Node tool may also lack packages such as Playwright.
 
-```bash
-python3 -c "import yaml; …"    # → ModuleNotFoundError: No module named 'yaml'
-node shot.js                   # → Error: Cannot find module 'playwright'
-```
-
-This is not a broken install and `pip install` is the wrong fix (the store path
-is read-only). Options, in order of preference:
-
-1. **Use the CLI that already exists** — `yq` / `dasel` for YAML and TOML, `jq`
-   for JSON, `rg` for extraction. Almost every inline `import yaml` should have
-   been a `yq` filter.
-2. **Ask nix for the dependency for one command**:
-   `nix-shell -p 'python3.withPackages(ps: [ps.pyyaml])' --run 'python3 script.py'`
-3. **Run inside the project's own environment** — `.venv/bin/python`,
-   `npx --yes <pkg>`, or the repo's `uv run` / `bun` entry point — when the
-   library is a project dependency rather than a one-off need.
+Use `yq` or `dasel` for YAML and TOML, `jq` for JSON and `rg` for extraction.
+For Python, use the project's dependencies. With Nix, for example, a shell
+with `python3.withPackages (ps: [ ps.pyyaml ])` supplies PyYAML. For JavaScript,
+use the project's existing Node or Bun workflow.
+Check the base interpreter before using a venv or running uv.

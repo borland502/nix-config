@@ -9,9 +9,10 @@ simpler. The MCP path has the same credential requirements as REST.
 ```json
 {
   "jira": {
-    "command": "uvx",
-    "args": ["mcp-atlassian==0.21.0"],
+    "command": "<absolute-path-to-uvx>",
+    "args": ["--python", "<absolute-path-to-python3>", "mcp-atlassian==0.21.0"],
     "env": {
+      "UV_PYTHON_DOWNLOADS": "never",
       "JIRA_URL": "<jira-host>",
       "JIRA_PERSONAL_TOKEN": "<jira-pat>",
       "CONFLUENCE_URL": "<confluence-host>",
@@ -22,7 +23,12 @@ simpler. The MCP path has the same credential requirements as REST.
 }
 ```
 
-**Filling the placeholders.** All four are secrets — this repo is public, so
+Resolve `uvx` and [the Python interpreter](../../shell-pitfalls/references/tool-selection.md)
+to absolute paths visible to the MCP host. Substitute them in the command
+and arguments before startup. Check that the host can start the same
+interpreter without shell initialization.
+
+**Filling the placeholders.** The four service values are private, so
 never inline them here. They live encrypted in `secrets/ops-agent.yaml` and
 `home-manager/modules/sops.nix` materializes them:
 

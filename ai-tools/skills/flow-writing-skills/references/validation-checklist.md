@@ -22,7 +22,8 @@ Keep check records in a cache report; skill edits do not authorize publishing.
 
 ## Mechanical validation
 
-- [ ] Run the skill-creator bundled `scripts/quick_validate.py SKILL_DIRECTORY`.
+- [ ] Run the skill-creator validator with [the Python interpreter](../../shell-pitfalls/references/tool-selection.md)
+      and PyYAML using `"$PYTHON_BIN" scripts/quick_validate.py SKILL_DIRECTORY`.
 - [ ] Verify every relative resource link, including moved reference links.
 - [ ] Run Markdown lint and inspect renderer-sensitive examples/fences.
 - [ ] Run model-agnostic and context-budget checks; record entry/body bytes.

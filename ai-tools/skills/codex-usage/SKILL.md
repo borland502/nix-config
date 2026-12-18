@@ -12,8 +12,9 @@ reuse a snapshot from an earlier reset period.
 
 1. If `mcp__codex_app__get_usage_limits` is available, call it with `{}` and
    read the `codex` entry from `rateLimitsByLimitId`.
-2. Otherwise run `python3 scripts/codex_usage.py`, resolving the script relative
-   to this skill directory.
+2. Otherwise [select the Python interpreter](../shell-pitfalls/references/tool-selection.md)
+   and run `"$PYTHON_BIN" scripts/codex_usage.py`. Resolve the script
+   relative to this skill directory.
 3. Report `individualLimit.used`, `individualLimit.limit`, calculated remaining
    credits and percentage used, `remainingPercent`, and the local time
    represented by `resetsAt`.
