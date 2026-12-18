@@ -10,6 +10,7 @@ import sqlite3
 import stat
 import sys
 import time
+from collections import Counter, defaultdict
 from contextlib import closing
 from pathlib import Path
 
@@ -335,7 +336,7 @@ def codex_rows(p, items):
     sid = p.stem
     child = False
     fallback = []
-    completed = set()
+    completed = defaultdict(Counter)
     for line, pos, t, seq, r in items:
         d = r.get("payload")
         if not isinstance(d, dict):
@@ -350,8 +351,11 @@ def codex_rows(p, items):
         turn = d.get("turn_id")
         if r.get("type") == "response_item" and d.get("type") == "message":
             text = text_only(d.get("content"))
-            if d.get("role") == "user" and not text.lstrip().startswith(
-                ("# AGENTS.md", "<")
+            if d.get("role") == "user" and not re.match(
+                r"# AGENTS\.md\b|<(?:environment_context|user_instructions|turn_aborted|"
+                r"user_shell_command|subagent_notification|recommended_plugins|"
+                r"codex_internal_context)(?=[\s/>])",
+                text.lstrip(),
             ):
                 kind = "request"
             elif d.get("role") == "assistant" and d.get("phase") == "final_answer":
@@ -389,13 +393,30 @@ def codex_rows(p, items):
                 continue
         else:
             continue
-        if t and text.strip():
-            completed.add((sid, kind))
+        if t and text.strip() and kind != "edit":
+            completed[sid, kind, text.strip()][turn] += 1
         yield line, pos, t, kind, sid, turn, ident, text
-    # Older clients have response items only. Never count both representations.
-    for row in fallback:
-        if (row[4], row[3]) not in completed:
+
+    # Match each completed message at most once. Reserve exact turn matches
+    # before pairing older response items that have no turn ID.
+    for row in sorted(fallback, key=lambda row: row[5] is None):
+        _, _, t, kind, sid, turn, _, text = row
+        # Only the response representation includes empty image placeholders.
+        if kind == "request":
+            text = re.sub(r"<image name=[^>]*>\s*</image>", "", text)
+        if not t or not text.strip():
+            continue
+        turns = completed.get((sid, kind, text.strip()))
+        if not turns or (turn is not None and turn not in turns and None not in turns):
             yield row
+            continue
+        if turn is None:
+            match = next(iter(turns))
+        else:
+            match = turn if turn in turns else None
+        turns[match] -= 1
+        if not turns[match]:
+            del turns[match]
 
 
 def rows(p, source_type, counts):
@@ -461,7 +482,7 @@ def rows(p, source_type, counts):
         )
 
 
-def signature(p):
+def signature(p, source_type):
     s = p.stat(follow_symlinks=False)
     if not stat.S_ISREG(s.st_mode):
         raise RuntimeError("Source is not a regular file")
@@ -469,7 +490,7 @@ def signature(p):
         "session-v2:" if p.name.startswith("session_") and ".log" in p.name else ""
     )
     if p.suffix == ".jsonl":
-        version = "messages-v4:"
+        version = "messages-v5:" if source_type == "codex" else "messages-v4:"
     return version + str((s.st_dev, s.st_ino, s.st_mtime_ns, s.st_ctime_ns, s.st_size))
 
 
@@ -535,12 +556,12 @@ def refresh():
             name = str(p)
             old = known.pop(name, None)
             try:
-                sig = signature(p)
+                sig = signature(p, typ)
                 if old and old[1:] == (typ, sig):
                     unchanged += 1
                     continue
                 docs = list(rows(p, typ, counts))
-                if typ != "artifact" and signature(p) != sig:
+                if typ != "artifact" and signature(p, typ) != sig:
                     unstable += 1
                     continue
             except FileNotFoundError:

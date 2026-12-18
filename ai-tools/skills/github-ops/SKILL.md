@@ -1,7 +1,8 @@
 ---
 name: github-ops
 description: GitHub repository operations, automation, and management. Issue triage, PR management, CI/CD operations, release management, and security monitoring using the gh CLI. Use when the user wants to manage GitHub issues, PRs, CI status, releases, contributors, stale items, or any GitHub operational task beyond simple git commands.
-origin: ECC
+metadata:
+  origin: ECC
 ---
 
 # GitHub Operations
@@ -74,6 +75,10 @@ conclusion matters. The default monitor returns early on job failure.
 
 The [PR and CI guide](references/reviews-and-ci.md) covers review filters, stale
 PRs, CI failure triage, reruns and explicit duplicate cancellation.
+
+For nix-config, consult the [Darwin CI rule](references/reviews-and-ci.md#nix-config-darwin-ci)
+when a macOS worker fails. Only confirmed runner acquisition failure can
+qualify. Verify all checks on the current head and confirm `MERGED` after merging.
 
 ## Release Management
 

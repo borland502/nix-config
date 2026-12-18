@@ -26,6 +26,32 @@ filters apply to threads, not the PR-wide discussion.
 4. Flag PRs >5 days with no review
 5. For community PRs: ensure they have tests and follow conventions
 
+### nix-config Darwin CI
+
+Apply this exception only to `borland502/nix-config`. A failed `Darwin worker`
+workflow can leave the PR `UNSTABLE` even when the merge checks pass.
+
+1. Record the PR head SHA. Require a successful `Darwin Build` check in
+   `Nix Validation` for that revision and success on every other check apart
+   from the raw `Darwin runner`. Wait for pending checks.
+2. A successful worker passes normally. Otherwise follow the validation
+   summary to the matching PR event, revision and worker attempt. Apply
+   `scripts/check-darwin-build.py`'s rule only if the job was cancelled
+   before it acquired a runner. Verify the job and its check annotations
+   with `gh api repos/{owner}/{repo}/actions/jobs/<job-id>` and
+   `gh api --paginate repos/{owner}/{repo}/check-runs/<check-id>/annotations`.
+   Use the check ID from the job's `check_run_url`.
+3. Require `macos-15`, runner ID zero, an empty runner name and no steps.
+   GitHub must report both a hosted runner acquisition failure and a macOS
+   capacity notice. Block on missing, ambiguous or conflicting evidence,
+   manual or concurrency cancellation, timeout, or any build failure.
+   Report when the macOS build did not run.
+4. Respect reviews and branch protections. When authorized to merge, use
+   `gh pr merge <number> --match-head-commit "$sha"`. Recheck CI if the
+   head changes. Confirm `MERGED` and record the merge commit with
+   `gh pr view <number> --json state,mergedAt,mergeCommit` before reporting
+   success. A queued merge is still pending.
+
 ### Stale Policy
 
 - Issues with no activity in 14+ days: add `stale` label, comment asking for update
