@@ -111,11 +111,14 @@ application context.
 
 Home Manager sets Visual Studio Code as Finder's default for Markdown
 (`.md`, `.markdown`), Python (`.py`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`),
-TypeScript (`.ts`, `.tsx`, `.cts`), Java (`.java`) and Go (`.go`). Some suffixes
-also identify video files. The helper leaves video types alone.
-If macOS requests confirmation, approve the association.
-This leaves ordinary text files and VS Code's
-preview settings alone. If a particular file opens elsewhere, inspect
+TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`), Java (`.java`) and Go (`.go`).
+
+Finder can classify TypeScript files as MPEG transport streams. The
+association deliberately covers these types too. This opens `.m2ts` files
+in VS Code because macOS groups them with `.mts`. If macOS requests
+confirmation, approve the association. This leaves ordinary text files
+and VS Code's preview settings alone. For a file that still opens
+elsewhere, inspect
 [Get Info → Open with](https://support.apple.com/guide/mac-help/mh35597/mac)
 in Finder for a file-specific override.
 

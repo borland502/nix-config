@@ -2,20 +2,14 @@
 #import <UniformTypeIdentifiers/UniformTypeIdentifiers.h>
 
 static NSArray<NSString *> *sourceExtensions(void) {
-    return @[@"py", @"js", @"mjs", @"cjs", @"jsx", @"ts", @"tsx", @"cts", @"java", @"go"];
+    return @[@"py", @"js", @"mjs", @"cjs", @"jsx", @"ts", @"tsx", @"cts", @"mts", @"java", @"go"];
 }
 
-// Finder uses data-file declarations. A suffix like .ts may also name
-// a video format. Only use a registered source declaration in that case.
-static UTType *editorType(NSString *suffix) {
-    UTType *type = [UTType typeWithFilenameExtension:suffix conformingToType:UTTypeData];
-    if ([type conformsToType:UTTypeAudiovisualContent]) {
-        type = [UTType typeWithFilenameExtension:suffix conformingToType:UTTypeSourceCode];
-        if (type.dynamic) {
-            return nil;
-        }
-    }
-    return type;
+// Finder can select a transport stream for TypeScript files. Register both
+// declarations. The AVCHD association covers .mts and .m2ts together.
+static BOOL isTransportStream(UTType *type) {
+    return [type isEqual:UTTypeMPEG2TransportStream] ||
+           [type.identifier isEqualToString:@"public.avchd-mpeg-2-transport-stream"];
 }
 
 static BOOL ensureEditor(NSWorkspace *workspace, NSURL *app, UTType *type, BOOL apply) {
@@ -25,10 +19,9 @@ static BOOL ensureEditor(NSWorkspace *workspace, NSURL *app, UTType *type, BOOL 
     }
     BOOL markdown = [@[@"md", @"markdown"] containsObject:ext];
     // Go and some JS/TS variants can have only an extension-specific dynamic type.
-    BOOL source = type.dynamic || [type conformsToType:UTTypeSourceCode];
-    if (![type conformsToType:UTTypeData] ||
-        [type conformsToType:UTTypeAudiovisualContent] ||
-        (!markdown && (!source || ![sourceExtensions() containsObject:ext]))) {
+    BOOL source = [sourceExtensions() containsObject:ext] &&
+                  (type.dynamic || [type conformsToType:UTTypeSourceCode]);
+    if (![type conformsToType:UTTypeData] || !(markdown || source || isTransportStream(type))) {
         return NO;
     }
 
@@ -60,8 +53,16 @@ static BOOL ensureEditor(NSWorkspace *workspace, NSURL *app, UTType *type, BOOL 
         return NO;
     }
 
-    NSURL *updated = [workspace URLForApplicationToOpenContentType:type];
-    return [updated.URLByResolvingSymlinksInPath isEqual:app.URLByResolvingSymlinksInPath];
+    // Launch Services can still return the old binding after completion.
+    // Retry only the lookup, never the change or its confirmation prompt.
+    for (int attempt = 0; attempt < 30; ++attempt) {
+        NSURL *updated = [workspace URLForApplicationToOpenContentType:type];
+        if ([updated.URLByResolvingSymlinksInPath isEqual:app.URLByResolvingSymlinksInPath]) {
+            return YES;
+        }
+        [NSRunLoop.mainRunLoop runUntilDate:[NSDate dateWithTimeIntervalSinceNow:0.1]];
+    }
+    return NO;
 }
 
 int main(int argc, const char **argv) {
@@ -77,18 +78,26 @@ int main(int argc, const char **argv) {
         }
         BOOL apply = !strcmp(argv[1], "--apply");
         BOOL success = YES;
-        NSMutableSet *seen = [NSMutableSet set];
+        NSMutableOrderedSet<UTType *> *types = [NSMutableOrderedSet orderedSet];
         NSArray *extensions = [sourceExtensions() arrayByAddingObjectsFromArray:@[@"md", @"markdown"]];
         for (NSString *suffix in extensions) {
-            UTType *type = editorType(suffix);
-            if (type && [seen containsObject:type]) {
+            UTType *type = [UTType typeWithFilenameExtension:suffix conformingToType:UTTypeData];
+            if (!type) {
+                fprintf(stderr, "Unknown file type for .%s\n", suffix.UTF8String);
+                success = NO;
                 continue;
             }
-            if (type) {
-                [seen addObject:type];
+            [types addObject:type];
+            if (isTransportStream(type)) {
+                UTType *source = [UTType typeWithFilenameExtension:suffix conformingToType:UTTypeSourceCode];
+                if (source && !source.dynamic) {
+                    [types addObject:source];
+                }
             }
+        }
+        for (UTType *type in types) {
             if (!ensureEditor(NSWorkspace.sharedWorkspace, app, type, apply)) {
-                fprintf(stderr, "Could not verify VS Code as the default for .%s\n", suffix.UTF8String);
+                fprintf(stderr, "Could not verify VS Code as the default for %s\n", type.identifier.UTF8String);
                 success = NO;
             }
         }
