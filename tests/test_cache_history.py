@@ -162,6 +162,114 @@ class CacheHistoryTests(unittest.TestCase):
         self.assertNotIn(b"unique-private-request", self.db.read_bytes())
         self.assertNotIn(b"private-response", self.db.read_bytes())
 
+    @staticmethod
+    def codex_message(text, turn=None, *, answer=False, completed=False):
+        if completed:
+            return {
+                "type": "event_msg",
+                "payload": {
+                    "type": "item_completed",
+                    "turn_id": turn,
+                    "item": {
+                        "type": "AgentMessage" if answer else "UserMessage",
+                        "phase": "final_answer",
+                        "content": text,
+                    },
+                },
+            }
+        return {
+            "type": "response_item",
+            "payload": {
+                "type": "message",
+                "role": "assistant" if answer else "user",
+                "phase": "final_answer",
+                "turn_id": turn,
+                "content": text,
+            },
+        }
+
+    def test_codex_response_only_markup_and_injected_context(self):
+        prompts = ["<draft>Review this</draft>", "<p>Translate this</p>", "2 < 3"]
+        injected = [
+            "# AGENTS.md instructions",
+            "  <environment_context>context</environment_context>",
+            "<user_instructions>rules</user_instructions>",
+            "<turn_aborted>interrupted</turn_aborted>",
+            "<user_shell_command>output</user_shell_command>",
+            "<subagent_notification>result</subagent_notification>",
+            "<recommended_plugins>suggestions</recommended_plugins>",
+            "<codex_internal_context>details</codex_internal_context>",
+            '<codex_internal_context type="state">context</codex_internal_context>',
+        ]
+        self.write(
+            self.home / "custom/sessions/legacy.jsonl",
+            *(self.codex_message(text) for text in prompts + injected),
+        )
+        self.refresh()
+        self.assertCountEqual(
+            [r["preview"] for r in self.hits("--kind", "request", "--preview")],
+            prompts,
+        )
+
+    def test_codex_mixed_formats_match_once_and_keep_unpaired_turns(self):
+        message = self.codex_message
+        self.write(
+            self.home / "custom/sessions/mixed.jsonl",
+            message("old question", "old"),
+            message("old answer", "old", answer=True),
+            message("repeat"),
+            message("repeat", "other"),
+            message("repeat", "new"),
+            message("repeat", "new", completed=True),
+            message("new answer", "new", answer=True, completed=True),
+            message("new answer", answer=True),
+            message("again"),
+            message("again"),
+            message("again", "last", completed=True),
+        )
+        self.refresh()
+        questions = self.hits("--kind", "request", "--with-answer", "--preview")
+        self.assertCountEqual([r["line"] for r in questions], [1, 3, 4, 6, 10, 11])
+        answers = {
+            r["turn"]: r["answer"]["preview"] for r in questions if r.get("answer")
+        }
+        self.assertEqual(answers, {"old": "old answer", "new": "new answer"})
+        self.assertCountEqual(
+            [r["line"] for r in self.hits("--kind", "answer")], [2, 7]
+        )
+
+    def test_codex_image_markers_do_not_duplicate_completed_messages(self):
+        message = self.codex_message
+        marker = "<image name=[Image #1]> </image>"
+        self.write(
+            self.home / "custom/sessions/images.jsonl",
+            message(marker + " describe this"),
+            message("describe this", "pic", completed=True),
+            message(marker + " other picture"),
+            message("<image>user markup</image>"),
+            message(marker),
+        )
+        self.refresh()
+        self.assertCountEqual(
+            [r["line"] for r in self.hits("--kind", "request")], [2, 3, 4, 5]
+        )
+        hits = self.hits("image", "--session", "images", "--preview")
+        self.assertIn(marker, [r["preview"] for r in hits])
+
+    def test_codex_refresh_reparses_unchanged_legacy_sources_once(self):
+        self.write(
+            self.home / "custom/sessions/legacy.jsonl",
+            self.codex_message("existing question"),
+        )
+        self.refresh()
+        with closing(sqlite3.connect(self.db)) as db, db:
+            db.execute(
+                "UPDATE sources SET signature = 'messages-v4:' || substr(signature, "
+                "instr(signature, ':') + 1) WHERE source_type = 'codex'"
+            )
+        self.assertIn("parsed=1", self.refresh())
+        self.assertIn("parsed=0", self.refresh())
+
     def test_native_mirror_deletion_keeps_repeated_messages_and_turns(self):
         src = self.home / "custom/sessions/s.jsonl"
         mirror = self.cache / "agent-capture/capture/codex/sessions-copy/s.jsonl"
