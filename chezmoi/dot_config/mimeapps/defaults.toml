@@ -24,6 +24,7 @@
 # the Nix binary.
 browser = "vivaldi-stable.desktop"
 mail = "thunderbird.desktop"
+editor = "code.desktop"
 # Dolphin ships under this id on both plasma6 (nixpkgs) and the distro package.
 # Naming it explicitly is what makes Plasma's "preferred://filemanager" resolve:
 # that URI is answered from the inode/directory association below, and with no
@@ -36,6 +37,40 @@ filemanager = "org.kde.dolphin.desktop"
 # preferred://filemanager (and Dolphin-vs-other "Open Containing Folder"
 # actions) straight from this mimetype.
 "inode/directory" = "filemanager"
+
+# Editor defaults for Linux desktops. Extra globs live in editor-mime-types.xml.
+"text/markdown" = "editor"
+"text/x-markdown" = "editor"
+"text/x-python" = "editor"
+"text/x-python2" = "editor"
+"text/x-python3" = "editor"
+"text/javascript" = "editor"
+"application/javascript" = "editor"
+"application/x-javascript" = "editor"
+"text/jsx" = "editor"
+"application/typescript" = "editor"
+"text/typescript" = "editor"
+"text/tsx" = "editor"
+"video/x-m2ts" = "editor"
+"text/x-java" = "editor"
+"text/x-go" = "editor"
+"text/x-shellscript" = "editor"
+"application/x-shellscript" = "editor"
+"text/x-csh" = "editor"
+"application/x-csh" = "editor"
+"application/x-fishscript" = "editor"
+"application/x-plist" = "editor"
+"application/xml" = "editor"
+"text/xml" = "editor"
+"application/json" = "editor"
+"application/schema+json" = "editor"
+"application/json5" = "editor"
+"application/jsonc" = "editor"
+"application/x-ndjson" = "editor"
+"application/ld+json" = "editor"
+"application/geo+json" = "editor"
+"application/topo+json" = "editor"
+"application/json-seq" = "editor"
 
 "application/xhtml+xml" = "browser"
 "text/html" = "browser"

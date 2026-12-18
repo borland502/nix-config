@@ -39,6 +39,11 @@
     )
     mimeDefaults.handlers;
 
+  # Home Manager compiles profile MIME packages with update-mime-database.
+  editorMimeTypes =
+    pkgs.writeTextDir "share/mime/packages/editor-mime-types.xml"
+    (builtins.readFile ../lib/editor-mime-types.xml);
+
   desktopPackages = with pkgs; [
     # Web browsers
     firefox
@@ -223,6 +228,7 @@ in {
   home = {
     packages =
       availablePackages
+      ++ [editorMimeTypes]
       ++ lib.optionals (!isNixos) [
         qdbusShim
         xdgSettingsShim
@@ -319,6 +325,8 @@ in {
     mimeApps = {
       enable = true;
       inherit defaultApplications;
+      # A default must also be registered for the type, including our new globs.
+      associations.added = lib.filterAttrs (_: ids: ids == [desktopIds.editor]) defaultApplications;
     };
 
     # Point KDE's native-messaging bridge at the LD_LIBRARY_PATH-scrubbing shim

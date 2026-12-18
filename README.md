@@ -109,6 +109,34 @@ Terminal must have the required Privacy & Security permission. An embedded
 agent terminal or allocated pseudoterminal (PTY) doesn't provide the same
 application context.
 
+### VS Code file defaults on macOS and Linux
+
+Home Manager sets Visual Studio Code as the default for Markdown
+(`.md`, `.markdown`), Python (`.py`), JavaScript (`.js`, `.mjs`, `.cjs`, `.jsx`),
+TypeScript (`.ts`, `.tsx`, `.cts`, `.mts`), Java (`.java`), Go (`.go`) and
+shell scripts (`.sh`, `.zsh`, `.bash`, `.ksh`, `.csh`, `.tcsh` and `.fish`).
+On macOS, Terminal still handles double-clickable `.command` launchers.
+
+Structured documents also open in VS Code. These include property lists
+(`.plist`), XML (`.xml`), JSON (`.json`) and common variants (`.jsonc`,
+`.json5`, `.jsonl`, `.jsonlines`, `.ndjson`, `.jsonld`, `.geojson`,
+`.topojson`, `.jsonseq` and `.json-seq`).
+
+Linux desktop profiles register `code.desktop` for these types and `.m2ts`
+in `chezmoi/dot_config/mimeapps/defaults.toml`. Filename rules in
+`home-manager/lib/editor-mime-types.xml` resolve ambiguous TypeScript
+extensions and fill gaps in the shared MIME database. The plain-text,
+browser and general video defaults stay unchanged.
+
+Finder can classify TypeScript files as MPEG transport streams. The
+association deliberately covers these types too. This opens `.m2ts` files
+in VS Code because macOS groups them with `.mts`. If macOS requests
+confirmation, approve the association. This leaves ordinary text files
+and VS Code's preview settings alone. For a file that still opens
+elsewhere, inspect
+[Get Info → Open with](https://support.apple.com/guide/mac-help/mh35597/mac)
+in Finder for a file-specific override.
+
 ### Native Windows
 
 Use PowerShell with Git, go-task, and a checkout of this repository available.

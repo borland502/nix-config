@@ -54,7 +54,6 @@ in {
       # "Launch Constraint Violation" (measured 2026-09-25) — while the
       # identical bundle launches from a user-owned location such as
       # ~/Applications/Home Manager Apps. Two copies also claimed one bundle id.
-      iterm2
       ice-bar
       obsidian
       firefox
