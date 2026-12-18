@@ -25,16 +25,9 @@
   # same set to the default profile.
   baseUserSettings = import ../lib/code-editor-user-settings.nix {inherit pkgs;};
 
-  # Team repos commit machine-local JDK paths to their .vscode/settings.json —
-  # mdp-application points java.jdt.ls.java.home and java.configuration.runtimes
-  # at the Homebrew corretto@11 bundle this Mac dropped 2026-09-08, and every
-  # worktree carries a copy. Upstream scopes both settings machine-overridable,
-  # so a workspace value beats the Java profile's pkgs.jdk pin and jdt.ls
-  # refuses to start ("points to a missing or inaccessible folder"); once it
-  # does start, a stale runtime path raises "Invalid runtime for JavaSE-11".
-  # Re-scope both to `machine` (user or remote settings only): VS Code then
-  # discards workspace values for them, and a project's bytecode level still
-  # comes from its own build files (`--release 11`).
+  javaHome = config.programs.java.package.home;
+  # Keep stale workspace paths from overriding the managed language server
+  # and runtimes. Each build controls its own Java release.
   redhatJava = pkgs.vscode-extensions.redhat.java.overrideAttrs (old: {
     nativeBuildInputs = (old.nativeBuildInputs or []) ++ [pkgs.jq];
     postInstall =
@@ -278,15 +271,9 @@
       userSettings =
         baseUserSettings
         // {
-          # home-darwin.nix now puts pkgs.jdk on PATH, but jdt.ls is still pinned to
-          # the store path explicitly: VS Code launched from the Dock inherits
-          # launchd's environment, not the shell's, so PATH is not a reliable
-          # way to hand the language server a JDK. These two keys are
-          # user-only via redhatJava above, so a workspace's committed
-          # java.jdt.ls.java.home / runtimes cannot move the server off 21
-          # (its minimum); the import.gradle key is still workspace-overridable.
-          "java.jdt.ls.java.home" = pkgs.jdk.home;
-          "java.import.gradle.java.home" = pkgs.jdk.home;
+          # Applications opened from the Dock may not inherit JAVA_HOME.
+          "java.jdt.ls.java.home" = javaHome;
+          "java.import.gradle.java.home" = javaHome;
           "launch" = {
             version = "0.2.0";
             configurations = [
@@ -303,8 +290,8 @@
           };
           "java.configuration.runtimes" = [
             {
-              name = "JavaSE-21";
-              path = pkgs.jdk.home;
+              name = "JavaSE-25";
+              path = javaHome;
               default = true;
             }
           ];
