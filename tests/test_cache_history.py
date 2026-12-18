@@ -247,11 +247,14 @@ class CacheHistoryTests(unittest.TestCase):
             message("describe this", "pic", completed=True),
             message(marker + " other picture"),
             message("<image>user markup</image>"),
+            message(marker),
         )
         self.refresh()
         self.assertCountEqual(
-            [r["line"] for r in self.hits("--kind", "request")], [2, 3, 4]
+            [r["line"] for r in self.hits("--kind", "request")], [2, 3, 4, 5]
         )
+        hits = self.hits("image", "--session", "images", "--preview")
+        self.assertIn(marker, [r["preview"] for r in hits])
 
     def test_codex_refresh_reparses_unchanged_legacy_sources_once(self):
         self.write(

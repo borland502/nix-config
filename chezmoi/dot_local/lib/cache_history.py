@@ -401,12 +401,16 @@ def codex_rows(p, items):
     # before pairing older response items that have no turn ID.
     for row in sorted(fallback, key=lambda row: row[5] is None):
         _, _, t, kind, sid, turn, _, text = row
-        # Only the response representation includes empty image placeholders.
-        if kind == "request":
-            text = re.sub(r"<image name=[^>]*>\s*</image>", "", text)
         if not t or not text.strip():
             continue
-        turns = completed.get((sid, kind, text.strip()))
+        # Ignore empty placeholders for matching only. Keep the original row
+        # and its searchable image marker when there is no accompanying text.
+        compare = text.strip()
+        if kind == "request":
+            compare = (
+                re.sub(r"<image name=[^>]*>\s*</image>", "", text).strip() or compare
+            )
+        turns = completed.get((sid, kind, compare))
         if not turns or (turn is not None and turn not in turns and None not in turns):
             yield row
             continue
@@ -490,7 +494,7 @@ def signature(p, source_type):
         "session-v2:" if p.name.startswith("session_") and ".log" in p.name else ""
     )
     if p.suffix == ".jsonl":
-        version = "messages-v5:" if source_type == "codex" else "messages-v4:"
+        version = "messages-v6:" if source_type == "codex" else "messages-v4:"
     return version + str((s.st_dev, s.st_ino, s.st_mtime_ns, s.st_ctime_ns, s.st_size))
 
 
