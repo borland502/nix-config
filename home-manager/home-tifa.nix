@@ -4,7 +4,11 @@
   # with the other generic-Linux hosts stays in home.nix; this file carries only
   # what is scoped to tifa alone, so the `jhettenh@linux` attr the other
   # non-NixOS hosts activate through is unaffected.
-  imports = [./home.nix];
+  imports = [
+    ./home.nix
+    ./modules/kdeconnect-watchdog.nix # restart kdeconnectd when its DBus hangs
+    ./modules/caitsith-backup.nix # daily caitsith -> alisaie rclone backup
+  ];
 
   home.packages = [
     # Google Cloud CLI: gcloud, gsutil, bq, plus the docker/git credential

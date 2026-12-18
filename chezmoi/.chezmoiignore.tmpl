@@ -39,6 +39,12 @@ Development/**
 # the Linux client keeps at these paths.
 .local/bin/steam-add-game
 {{ end -}}
+{{ if ne .chezmoi.hostname "tifa" -}}
+# Scheduled only by home-tifa.nix (modules/kdeconnect-watchdog.nix and
+# modules/caitsith-backup.nix), so other hosts have no use for the scripts.
+.local/bin/kdeconnect-watchdog
+.local/bin/backup-caitsith
+{{ end -}}
 {{ if not (lookPath "dolphin") -}}
 # The CDEmu service menu is a KIO context-menu provider and does nothing
 # without Dolphin to read it — deploy it only where Dolphin is installed,
