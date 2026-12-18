@@ -5,34 +5,43 @@ import datetime as dt
 import hashlib
 import json
 import os
-from pathlib import Path
 import re
 import subprocess
 import sys
 import time
+from pathlib import Path
 
 if os.environ.get("AGENT_TOOLS_LIB"):
     sys.path.insert(0, os.environ["AGENT_TOOLS_LIB"])
+from agent_tools.event_index import EventIndex, index_path
 from agent_tools.events import (
     Event,
     body,
+    category,
     command,
     decode,
-    failure,
-    normalize_hook,
-    heuristic_output,
-    category,
     excerpt,
+    failure,
+    heuristic_output,
+    normalize_hook,
     reconcile,
 )
-from agent_tools.paths import agent_homes, capture_root, log_roots
-from agent_tools.event_index import EventIndex, index_path
+
+# Preserve the root helpers previously available through this module.
+from agent_tools.paths import agent_homes, capture_root, log_roots  # noqa: F401
+from agent_tools.transcripts import (
+    capture_roots,
+    codex_roots,  # noqa: F401
+    native_paths,
+    timestamp,
+    unique,
+)
 
 
 def read_source(path):
     if path.suffix == ".zst":
         result = subprocess.run(
-            ["zstdcat", str(path)], capture_output=True, text=True, errors="replace"
+            ["zstdcat", str(path)], check=False, capture_output=True, text=True, errors="replace"
         )
         if result.returncode:
             raise OSError("unable to decompress source")
@@ -45,24 +54,6 @@ def read(path):
         return read_source(path)
     except OSError:
         return ""
-
-
-def unique(paths):
-    seen = set()
-    for path in paths:
-        real = path.resolve()
-        if real not in seen:
-            seen.add(real)
-            yield path
-
-
-def timestamp(value, fallback):
-    try:
-        if isinstance(value, (int, float)):
-            return float(value) / (1000 if value > 10**11 else 1)
-        return dt.datetime.fromisoformat(value.replace("Z", "+00:00")).timestamp()
-    except (ValueError, TypeError, AttributeError):
-        return fallback
 
 
 def compact(value, length=180):
@@ -118,44 +109,6 @@ def result_parts(output):
                 yield from result_parts(child)
         else:
             yield text
-
-
-def codex_roots(home):
-    return agent_homes("codex", home)
-
-
-def capture_roots(home):
-    cache = Path(os.environ.get("XDG_CACHE_HOME", home / ".cache"))
-    roots = [capture_root(home)]
-    if os.environ.get("CACHE_DIR"):
-        roots.append(Path(os.environ["CACHE_DIR"]) / "agent-capture")
-    roots.extend(
-        cache / agent / "agent-capture" for agent in ("claude", "copilot", "codex")
-    )
-    return list(unique(root for root in roots if root.is_dir()))
-
-
-def native_paths(home):
-    paths = []
-    for root in codex_roots(home):
-        for folder in ("sessions", "archived_sessions"):
-            paths.extend((p, "codex") for p in (root / folder).rglob("*.jsonl"))
-    for root in agent_homes("claude", home):
-        paths.extend((p, "claude") for p in (root / "projects").rglob("*.jsonl"))
-    for root in agent_homes("copilot", home):
-        paths.extend(
-            (p, "copilot") for p in (root / "session-state").glob("*/events.jsonl")
-        )
-    for root in capture_roots(home):
-        for agent in ("codex", "claude", "copilot"):
-            pattern = "events.jsonl" if agent == "copilot" else "*.jsonl"
-            paths.extend((p, agent) for p in (root / "capture" / agent).rglob(pattern))
-    seen = set()
-    for path, agent in paths:
-        real = path.resolve()
-        if real not in seen:
-            seen.add(real)
-            yield path, agent
 
 
 def hook_events(path, agent=None, include_messages=False):
@@ -444,7 +397,8 @@ def log_events(roots, index=None, eligible=None):
             continue
 
 
-def families(roots, cutoff, date_filter, limit, index):
+def scan_scripts(roots, index, eligible, collect):
+    """Walk once, retaining metadata for unchanged scripts across date filters."""
     from agent_tools.script_index import ScriptIndex
 
     script_index = ScriptIndex(index)
@@ -463,9 +417,7 @@ def families(roots, cutoff, date_filter, limit, index):
              ("ticket-docs", r"jira|confluence|ticket", r"\bjira-get\b|/rest/api/(?:2|3)/issue"),
              ("browser", r"playwright|browser|screenshot", r"(?:from|import)\s+playwright\b|@playwright/|\bplaywright\s+(?:test|screenshot)\b"),
              ("verification", r"verify|verification|validation|acceptance|check", None)]
-    hashes, counts, examples = set(), collections.Counter(), collections.defaultdict(list)
-    types = collections.defaultdict(collections.Counter)
-    candidates = duplicates = pruned_dirs = skipped_generated = repository_trees = 0
+    pruned_dirs = skipped_generated = repository_trees = 0
     for root in roots:
         for current, dirs, files in os.walk(root, onerror=walk_errors.append):
             if Path(current).name == "agent-capture":
@@ -497,9 +449,8 @@ def families(roots, cutoff, date_filter, limit, index):
                 observed.add(str(path))
                 try:
                     stat = path.stat()
-                    mtime = stat.st_mtime
                     cached = script_index.get(path, stat, logical.suffix, {rule[0] for rule in rules} | {"other-" + logical.suffix[1:]})
-                    if mtime < cutoff or (date_filter and not dt.datetime.fromtimestamp(mtime).isoformat().startswith(date_filter)):
+                    if not eligible(stat):
                         continue
                     if cached is None:
                         text = read(path)
@@ -516,16 +467,38 @@ def families(roots, cutoff, date_filter, limit, index):
                         digest, label = cached
                 except OSError:
                     continue
-                candidates += 1
-                if digest in hashes:
-                    duplicates += 1
-                    continue
-                hashes.add(digest)
-                counts[label] += 1
-                types[label][logical.suffix] += 1
-                if len(examples[label]) < 3:
-                    examples[label].append(str(path.relative_to(root)))
+                collect(root, path.relative_to(root), stat, digest, label, logical.suffix)
     script_index.finish(roots, observed, all(isinstance(e, FileNotFoundError) for e in walk_errors))
+    return pruned_dirs, skipped_generated, repository_trees
+
+
+def families(roots, cutoff, date_filter, limit, index):
+    hashes, counts, examples = set(), collections.Counter(), collections.defaultdict(list)
+    types = collections.defaultdict(collections.Counter)
+    candidates = duplicates = 0
+
+    def eligible(stat):
+        mtime = stat.st_mtime
+        return mtime >= cutoff and (
+            not date_filter
+            or dt.datetime.fromtimestamp(mtime).isoformat().startswith(date_filter)
+        )
+
+    def collect(root, relative, stat, digest, label, suffix):
+        nonlocal candidates, duplicates
+        candidates += 1
+        if digest in hashes:
+            duplicates += 1
+            return
+        hashes.add(digest)
+        counts[label] += 1
+        types[label][suffix] += 1
+        if len(examples[label]) < 3:
+            examples[label].append(str(relative))
+
+    pruned_dirs, skipped_generated, repository_trees = scan_scripts(
+        roots, index, eligible, collect
+    )
     print(f"  candidates={candidates} unique={len(hashes)} duplicates={duplicates} pruned_dirs={pruned_dirs} generated_files={skipped_generated} repository_trees={repository_trees}")
     repeated = [(label, n) for label, n in counts.most_common() if n >= 2]
     for label, n in repeated[:limit]:
@@ -535,7 +508,31 @@ def families(roots, cutoff, date_filter, limit, index):
         print("  (none recurring)")
 
 
+def compare_scripts(limit, as_json, dates):
+    from agent_tools.script_inventory import ScriptComparison, print_comparison
+
+    try:
+        comparison = ScriptComparison(dates)
+    except ValueError as exc:
+        print(f"cache-scan: {exc}", file=sys.stderr)
+        return 1
+    home = Path.home()
+    index = EventIndex(home)
+    try:
+        scan_scripts(log_roots(home), index, comparison.eligible, comparison.collect)
+    finally:
+        index.close()
+    report = comparison.report(limit)
+    if as_json:
+        print(json.dumps(report))
+    else:
+        print_comparison(report)
+    return 0
+
+
 def main():
+    if sys.argv[1] == "compare":
+        return compare_scripts(int(sys.argv[2]), sys.argv[3] == "1", sys.argv[4:])
     mode, days, limit, date_filter, session = sys.argv[1:]
     days, limit = int(days), int(limit)
     home = Path.home()

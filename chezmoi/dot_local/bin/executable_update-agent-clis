@@ -149,8 +149,8 @@ report_version() {
 	failed=1
 }
 report_version claude 2.1.339
-report_version copilot 1.0.122
+report_version copilot 1.0.129
 if [[ $os == Darwin ]]; then
-	report_version codex 0.174.0
+	report_version codex 0.179.0
 fi
 exit $failed

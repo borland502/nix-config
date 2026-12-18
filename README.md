@@ -260,12 +260,12 @@ Chezmoi deploys helpers to `~/.local/bin`. Detailed usage lives in
 | Helper | Purpose |
 | --- | --- |
 | `agent-context` | Discover repository/worktree context, instructions, and direnv approval |
-| `cache-scan` | Summarize retained agent sessions and artifacts |
+| `cache-scan` | Summarize sessions and compare cached scripts across date ranges |
 | `gh-pr-threads` | List unresolved or filtered PR review threads |
 | `gh-graphql` | Run file-backed GraphQL and jq pipelines |
 | `gh-run-logs` | Persist Actions logs, with an API fallback when the normal log fetch fails |
 | `gh-wait-job` | Wait for one named Actions job or a whole run |
-| `monitor-gh-run` | Poll Actions without ad-hoc sleep loops |
+| `monitor-gh-run` | Watch a run or all checks for a pull request |
 | `aws-stack-triage` | Read-only stack summary, nesting, and failed events |
 | `git-worktree-audit` | Read-only merged, unmerged, detached, stale, and dirty inventory |
 | `kac` | Source and refresh temporary AWS credentials |
@@ -285,6 +285,14 @@ use `sudo -A` to request a graphical password dialog when a display and helper
 are available. The configuration preserves an existing `SUDO_ASKPASS`. See
 [Graphical sudo authentication](docs/sudo-askpass.md) for setup and limitations.
 
+### Pull request checks
+
+Run `monitor-gh-run --pr 123 --repo OWNER/REPO` to follow all checks on
+the current PR commit. A push starts a fresh check. The command reports
+outstanding jobs and merge blockers without changing the PR. In this
+repository, a cancelled macOS job requires matching evidence of a hosted
+runner shortage. The monitor reports when that build did not run.
+
 ### Cache audits
 
 Agent hooks write a canonical per-session stream under `~/.cache/<agent>`.
@@ -296,12 +304,18 @@ cache-scan --session <id>          # search all retained history for one id
 cache-scan --transcript --limit 5  # native tool failures and decisions
 cache-scan --classify --days 30    # heuristic failure families
 cache-scan --audit                 # 30-day remediation view
+cache-scan --scripts --compare 2026-01-01 2026-01-31 2026-02-01 2026-02-28
 ```
 
 `--audit` keeps three evidence classes separate: actual native tool errors,
 heuristic failure signals, and recursively discovered script-artifact families.
 The audit excludes dependency and build trees, making repeated one-off
 automation visible without counting vendored code.
+
+The comparison uses inclusive modification dates and groups identical
+script contents. Review the number of distinct scripts, active days and
+the share from one directory before extracting a helper. File timestamps
+alone cannot establish when a script ran.
 
 Claude's SessionEnd cache statistics require a readable transcript and skip
 missing paths. Older statistics may label aggregate totals as individual
@@ -339,8 +353,8 @@ reviewed stable version. Newer stable releases are accepted.
 | Client | Minimum reviewed version | What it enables here |
 | --- | --- | --- |
 | Claude Code | 2.1.339 | Local code reviews can use the repository's review guide. |
-| GitHub Copilot CLI | 1.0.122 | Fixes a case where discovered MCP tools disappeared in long GPT sessions. |
-| Codex CLI | 0.174.0 | Interactive permission and usage reporting, plus permission fixes for resumed sessions. |
+| GitHub Copilot CLI | 1.0.129 | Discovers trusted project skills and MCP servers alongside personal configuration. |
+| Codex CLI | 0.179.0 | Reads managed capture hooks once per event and preserves explicit permissions. |
 
 Chezmoi also runs the updater when its managed script changes. It reports
 errors and continues activation. Use `task agents:update` to retry separately.
@@ -455,7 +469,7 @@ Amazon Web Services (AWS) documentation:
 | [Playwright MCP](https://github.com/microsoft/playwright-mcp) | Browser navigation, interaction, and page inspection | Local stdio server using a headless, isolated browser session |
 
 Documentation queries go to the respective hosted service. Playwright MCP
-0.0.86 runs through the managed `playwright-mcp` launcher, uses the installed
+0.0.88 runs through the managed `playwright-mcp` launcher, uses the installed
 Google Chrome on macOS and Nix Chromium on Linux, and puts generated output
 under `~/.cache/codex/playwright-mcp`. Its isolated sessions don't reuse your
 normal browser profile. The existing Playwright CLI skill remains available

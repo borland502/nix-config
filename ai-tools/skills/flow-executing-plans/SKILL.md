@@ -1,70 +1,49 @@
 ---
 name: flow-executing-plans
-description: Use when you have a written implementation plan to execute in a separate session with review checkpoints
+description: Use when executing an approved implementation plan inline with review checkpoints
 ---
 
-# Executing Plans
+# Executing plans
 
-## Overview
+Announce that you are using flow-executing-plans. For independent tasks
+where the user has chosen or authorized delegation, use
+[subagent-driven development](../flow-subagent-driven-development/SKILL.md).
+Respect an existing choice to work inline.
 
-Load plan, review critically, execute all tasks, report when complete.
+## Review the plan
 
-**Announce at start:** "I'm using the flow-executing-plans skill to implement this plan."
+Read the approved plan. Use the [plan template](../flow-writing-plans/references/plan-template.md)
+to identify the goal, global constraints, dependencies and closing checks.
+Check for contradictions and ask about unresolved choices before dependent
+work. Preserve the user's existing approvals.
 
-**Note:** Tell your human partner that Superpowers works much better with access to subagents. The quality of its work will be significantly higher if run on a platform with subagent support (Claude Code, Codex CLI, Codex App, and Copilot CLI all qualify; see the per-platform tool refs in `../using-superpowers/references/`). If subagents are available, use nix-config-tools:flow-subagent-driven-development instead of this skill.
+Use [git-worktrees](../git-worktrees/SKILL.md) to verify or create isolation.
+Never implement on the default branch without explicit user consent.
+Resolve the shared workspace with
+[`sdd-workspace`](../flow-subagent-driven-development/scripts/sdd-workspace)
+from the worktree. Check its `progress.md` against the plan and current tree
+before resuming.
 
-## The Process
+## Execute each task
 
-### Step 1: Load and Review Plan
-1. Read plan file
-2. Review critically - identify any questions or concerns about the plan
-3. If concerns: Raise them with your human partner before starting
-4. If no concerns: Create todos for the plan items and proceed
+1. Mark the task in progress. Follow its steps and any named skills, keeping
+   the global constraints in force. Respect the user's commit policy.
+2. Run the task's verification. Inspect failures, address their cause and
+   recheck. Report unresolved blockers with the evidence and continue any
+   independent work.
+3. Honor review checkpoints. A review with concrete evidence of both spec
+   compliance and quality on the same requirements and diff covers both
+   gates. Resolve gaps and recheck after fixes.
+4. Record completion and evidence in the ledger only after the checks pass.
+   Revisit the plan when requirements or the approach change.
 
-### Step 2: Execute Tasks
+## Verify the integrated result
 
-For each task:
-1. Mark as in_progress
-2. Follow each step exactly (plan has bite-sized steps)
-3. Run verifications as specified
-4. Mark as completed
+As controller, run the plan's closing checks on the final tree. Record each
+command, actual exit code and private log path in `progress.md`. Inspect the
+results against the plan's expected outcomes. Resolve failures and rerun
+affected checks after changes. Report blocked checks as unverified.
 
-### Step 3: Complete Development
-
-After all tasks complete and verified:
-- Announce: "I'm using the git-finish-branch skill to complete this work."
-- **REQUIRED SUB-SKILL:** Use nix-config-tools:git-finish-branch
-- Follow that skill to verify tests, present options, execute choice
-
-## When to Stop and Ask for Help
-
-**STOP executing immediately when:**
-- Hit a blocker (missing dependency, test fails, instruction unclear)
-- Plan has critical gaps preventing starting
-- You don't understand an instruction
-- Verification fails repeatedly
-
-**Ask for clarification rather than guessing.**
-
-## When to Revisit Earlier Steps
-
-**Return to Review (Step 1) when:**
-- Partner updates the plan based on your feedback
-- Fundamental approach needs rethinking
-
-**Don't force through blockers** - stop and ask.
-
-## Remember
-- Review plan critically first
-- Follow plan steps exactly
-- Don't skip verifications
-- Reference skills when plan says to
-- Stop when blocked, don't guess
-- Never start implementation on main/master branch without explicit user consent
-
-## Integration
-
-**Required workflow skills:**
-- **nix-config-tools:git-worktrees** - Ensures isolated workspace (creates one or verifies existing)
-- **nix-config-tools:flow-writing-plans** - Creates the plan this skill executes
-- **nix-config-tools:git-finish-branch** - Complete development after all tasks
+Once required checks pass, use [git-finish-branch](../git-finish-branch/SKILL.md)
+and honor the user's choice. A successful check grants no permission to merge,
+push or activate.

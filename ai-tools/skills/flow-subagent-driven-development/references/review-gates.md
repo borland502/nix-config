@@ -7,6 +7,16 @@ complete: you hold the plan and cross-task context the reviewer
 lacks. If you confirm an item is a real gap, treat it as a failed spec
 review — send it back to the implementer and re-review.
 
+## Reusing a task review
+
+A project reviewer may already have assessed the task. Reuse that review
+when it identifies the same requirements and exact change, and supports
+both verdicts with concrete evidence such as requirement-to-diff references
+and analysis of tests and failure paths. Record the evidence path in the
+ledger. An implementer's self-review, a bare approval or results for a stale
+diff cannot close these gates. Obtain missing coverage and re-review fixes.
+The final whole-branch review remains separate.
+
 ## Constructing Reviewer Prompts
 
 Per-task reviews are task-scoped gates. The broad review happens once, at the
@@ -22,13 +32,9 @@ final whole-branch review. When you fill a reviewer template:
   loop. If the prompt you are writing contains "do not flag," "don't treat X
   as a defect," "at most Minor," or "the plan chose" — stop: you are
   pre-judging, usually to spare yourself a review loop.
-- The global-constraints block you hand the reviewer is its attention
-  lens. Copy the binding requirements verbatim from the plan's Global
-  Constraints section or the spec: exact values, exact formats, and the
-  stated relationships between components ("same layout as X", "matches
-  Y"). The reviewer's template already carries the process rules (YAGNI,
-  test hygiene, review method) — the constraints block is for what THIS
-  project's spec demands.
+- The brief contains the plan's Global Constraints. Supply any additional
+  binding spec requirements verbatim, including exact formats, values and
+  relationships between components. Avoid repeating the brief in the prompt.
 - Hand the reviewer its diff as a file: run this skill's
   `scripts/review-package BASE HEAD` and pass the reviewer the file path
   it prints (or, without bash: `git log --oneline`, `git diff --stat`,

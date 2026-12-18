@@ -122,7 +122,7 @@ in {
         recursive = true;
       };
       "copilot/skills" = {
-        source = ../../ai-tools/skills;
+        source = agentInstructions.portableSkills;
         recursive = true;
       };
     };

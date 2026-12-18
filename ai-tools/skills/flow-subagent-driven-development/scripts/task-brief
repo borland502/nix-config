@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Extract one task's full text from an implementation plan into a file the
-# implementer reads in one call, so the task text never has to be pasted
-# through the controller's context.
+# Extract the shared plan header and one numbered task, including nested steps.
 #
 # Usage: task-brief PLAN_FILE TASK_NUMBER [OUTFILE]
 # Default OUTFILE: <sdd-workspace>/task-<N>-brief.md
@@ -15,6 +13,7 @@ fi
 
 plan=$1
 n=$2
+[[ $n =~ ^[0-9]+$ ]] || { echo "invalid task number: $n" >&2; exit 2; }
 [ -f "$plan" ] || { echo "no such plan file: $plan" >&2; exit 2; }
 
 if [ $# -eq 3 ]; then
@@ -24,17 +23,69 @@ else
   out="$dir/task-${n}-brief.md"
 fi
 
-awk -v n="$n" '
-  /^```/ { infence = !infence }
-  !infence && /^#+[ \t]+Task[ \t]+[0-9]+/ {
-    intask = ($0 ~ ("^#+[ \t]+Task[ \t]+" n "([^0-9]|$)"))
-  }
-  intask { print }
-' "$plan" > "$out"
-
-if [ ! -s "$out" ]; then
-  echo "task ${n} not found in ${plan} (no heading matching 'Task ${n}')" >&2
-  exit 3
+# A missing task must not publish just the header or truncate an older brief.
+if [[ -z $out || -L $out || ( -e $out && ! -f $out ) || $out -ef $plan ]]; then
+  echo "unsafe output path: $out" >&2
+  exit 2
 fi
+[[ $out != -* ]] || out=./$out
+tmp=$(mktemp "$(dirname "$out")/.task-brief.XXXXXX")
+trap 'rm -f -- "$tmp"' EXIT
+
+rc=0
+awk -v n="$n" '
+  # Fenced Markdown examples can contain shorter fences and real-looking headings.
+  function fenced(line,    marker) {
+    if (match(line, /^```+|^~~~+/)) {
+      marker = substr(line, 1, RLENGTH)
+      if (!opener) {
+        if (substr(marker, 1, 1) == "`" && index(substr(line, RLENGTH+1), "`"))
+          return 0
+        opener = marker
+      } else if (index(marker, opener) == 1 && substr(line, RLENGTH+1) ~ /^[ \t]*$/) {
+        opener = ""
+      }
+      return 1
+    }
+    return opener != ""
+  }
+
+  {
+    sub(/\r$/, "")
+    line = $0
+    sub(/^ ? ? ?/, "", line)
+    if (!fenced(line)) {
+      # Omit the controller dispatch instruction from the plan template.
+      if (!seen && line ~ /^>[ \t]*(\*\*)?For agentic workers([: \t]|$)/)
+        worker_quote = 1
+      if (worker_quote && line ~ /^>/) next
+      worker_quote = 0
+      if (match(line, /^#+[ \t]+/)) {
+        title = substr(line, RLENGTH+1)
+        depth = match(line, /[ \t]/) - 1
+        if (found && depth <= level) exit
+        if (!found && title ~ /^Task[ \t]+[0-9]+/) {
+          seen = 1
+          if (title ~ ("^Task[ \t]+" n "([^0-9]|$)")) {
+            found = 1
+            level = depth
+          }
+        }
+      }
+    }
+    if (!seen || found) print
+  }
+  END {
+    if (opener) exit 4
+    if (!found) exit 3
+  }
+' < "$plan" > "$tmp" || rc=$?
+
+case $rc in
+  0) mv -f -- "$tmp" "$out" ;;
+  3) echo "task ${n} not found in ${plan} (no heading matching 'Task ${n}')" >&2; exit 3 ;;
+  4) echo "unclosed code fence in $plan" >&2; exit 4 ;;
+  *) exit "$rc" ;;
+esac
 
 echo "wrote ${out}: $(wc -l < "$out" | tr -d ' ') lines"

@@ -32,8 +32,10 @@ approved in an earlier turn.
 ## Choose and create only when needed
 
 Read [creation and binding](references/creation-and-binding.md) before creating;
-it contains the complete atomic creation block and native-tool constraints.
-Use this priority:
+use the [shared guard](scripts/worktree-guard.py) from the main checkout.
+Pin the intended starting commit. Supply each expected local commit with
+`--expect` and verify the returned path, branch and HEAD before binding.
+Choose the first applicable location.
 
 1. Explicit user location. A repository-local choice must already be ignored.
 2. Root `.worktrees/` when `git check-ignore -q` confirms it is ignored; create
@@ -75,10 +77,9 @@ working tree is not itself a failed test or permission to reset user changes.
 
 ## Cleanup is a separate authorized action
 
-Read [guarded cleanup](references/guarded-cleanup.md) only after the user chooses
-merge or discard and cleanup is authorized. Reconstruct the exact cache path,
-reject symlink redirection, verify its common git directory and expected branch,
-then remove only that worktree and prune. Discard is destructive and requires
-that actual choice. Never remove siblings, merge without explicit instruction,
-or treat session binding as ownership of a shared worktree. Claude exits a
-path-entered worktree with `action: "keep"`; the guarded cleanup owns removal.
+Keep the worktree unless the user explicitly selects its removal after a
+verified merge or confirmed discard. Follow [guarded cleanup](references/guarded-cleanup.md).
+The shared guard checks provenance, branch, reviewed commit and local changes,
+including ignored files. Never force removal, prune siblings or infer ownership
+from session binding. Claude exits a path-entered worktree with `action: "keep"`.
+Never merge without explicit instruction.

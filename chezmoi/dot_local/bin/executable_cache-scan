@@ -40,6 +40,7 @@ usage() {
 	cat <<'EOF'
 Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
                   [--json|--evidence] [-t|--transcript] [--diffs] [--classify] [--audit|--scripts] [-v|--verbose]
+       cache-scan --scripts --compare START END START END [--json] [--limit N]
        cache-scan --index-path
        cache-scan --history {refresh,stats,search} [options]
 
@@ -66,6 +67,10 @@ Usage: cache-scan [--days N] [--date YYYY-MM-DD] [--session ID] [--limit N]
       --scripts    List recurring script families and sample paths only.
                    Skips logs and transcripts. Use --days (default: 30),
                    --date, or --limit to narrow the inventory.
+      --compare START END START END
+                   Compare --scripts across two inclusive YYYY-MM-DD ranges.
+                   Local modification dates do not prove execution. --limit
+                   caps families across both windows. --json emits aggregates.
       --index-path Print the SQLite metadata index path and exit without scanning.
       --history    Search retained requests, answers, file edits and artifact paths.
                    Run --history refresh once, then --history search --help.
@@ -105,6 +110,7 @@ diffs=0
 classify=0
 audit=0
 scripts=0
+comparison=()
 json=0
 full_output=0
 argument_count=$#
@@ -173,6 +179,14 @@ while [[ $# -gt 0 ]]; do
 	--scripts)
 		scripts=1
 		;;
+	--compare)
+		if (($# < 5 || ${#comparison[@]})); then
+			echo '--compare requires START END START END once' >&2
+			exit 1
+		fi
+		comparison=("$2" "$3" "$4" "$5")
+		shift 4
+		;;
 	--index-path)
 		if ((argument_count != 1)); then
 			echo '--index-path is a standalone option' >&2
@@ -193,7 +207,12 @@ while [[ $# -gt 0 ]]; do
 	shift
 done
 
-if ((scripts)) && { ((audit || json || classify || transcript || verbose || full_output)) || [[ -n $session ]]; }; then
+if ((${#comparison[@]})); then
+	if ((! scripts || audit || classify || transcript || verbose || full_output || days_set)) || [[ -n $session || -n $date_filter ]]; then
+		echo '--compare requires --scripts and accepts only --limit and --json' >&2
+		exit 1
+	fi
+elif ((scripts)) && { ((audit || json || classify || transcript || verbose || full_output)) || [[ -n $session ]]; }; then
 	echo '--scripts accepts only --days, --date and --limit' >&2
 	exit 1
 fi
@@ -241,6 +260,9 @@ if ((index_path_only)); then
 	exec "$py" "$scan_lib" index-path "$days" "$limit" "$date_filter" "$session"
 fi
 if ((scripts)); then
+	if ((${#comparison[@]})); then
+		exec "$py" "$scan_lib" compare "$limit" "$json" "${comparison[@]}"
+	fi
 	exec "$py" "$scan_lib" scripts "$days" "$limit" "$date_filter" "$session"
 fi
 if ((full_output)) && ((json == 0)); then

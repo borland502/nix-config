@@ -5,24 +5,23 @@ material across handoffs. Pass stable file paths so each agent can read the
 relevant artifact directly; keep returned status concise. Actual context reuse
 and billing depend on the harness, model and caching. Use these contracts:
 
-- **Task brief:** before dispatching an implementer, run this skill's
-  `scripts/task-brief PLAN_FILE N` — it extracts the task's full text to a
-  uniquely named file and prints the path. Compose the dispatch so the
-  brief stays the single source of requirements. Your dispatch should
-  contain: (1) one line on where this task fits in the project; (2) the
-  brief path, introduced as "read this first — it is your requirements,
-  with the exact values to use verbatim"; (3) interfaces and decisions
-  from earlier tasks that the brief cannot know; (4) your resolution of
-  any ambiguity you noticed in the brief; (5) the report-file path and
-  report contract. Exact values (numbers, magic strings, signatures, test
-  cases) appear only in the brief.
+- **Task brief** — From the worktree, run the skill's
+  `scripts/task-brief PLAN_FILE N` and verify success before using the
+  printed path. A failed extraction leaves any older brief in place.
+  The shared header supplies context and binding constraints. Only the
+  numbered task is assigned. Check its boundaries against the plan if the
+  plan deviates from the [template](../../flow-writing-plans/references/plan-template.md).
+  Give the implementer the brief path, where the task fits, interfaces from
+  prior work, any clarifications and the report contract. Keep exact values
+  in the brief. For concurrent plans in the same workspace use distinct
+  explicit output and report paths.
 - **Report file:** name the implementer's report file after the brief
   (brief `…/task-N-brief.md` → report `…/task-N-report.md`) and put it in
   the dispatch prompt. The implementer writes the full report there and
   returns only status, commits, a one-line test summary, and concerns.
 - **Reviewer inputs:** the task reviewer gets three paths — the same brief
-  file, the report file, and the review package — plus the global
-  constraints that bind the task.
+  file, the report file, and the review package — plus any binding spec
+  constraints missing from the brief.
 - Fix dispatches append their fix report (with test results) to the same
   report file and return a short summary; re-reviews read the updated file.
 
@@ -43,7 +42,9 @@ completion against git history and avoid repeating completed tasks.
   resume at the first task not marked complete.
 - When a task's review comes back clean, append one line to the ledger in
   the same message as your other bookkeeping:
-  `Task N: complete (commits <base7>..<head7>, review clean)`.
+  `Task N: complete (commits <base7>..<head7>, review clean)`. If work stays
+  uncommitted, record the reviewed diff path and verify it still matches
+  the worktree on resume.
 - The ledger is your recovery map: the commits it names exist in git even
   when your context no longer remembers creating them. After compaction,
   trust the ledger and `git log` over your own recollection.

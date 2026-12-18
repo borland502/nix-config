@@ -1,18 +1,15 @@
 ---
 name: ops-jira-integration
 description: Use when creating, updating, or transitioning Jira issues, adding comments or attachments, running JQL searches, or extracting testable requirements from a ticket on the standalone (Server/DC) instance. For Confluence pages, attachments, or images use the ops-confluence skill instead. NOT needed for a plain ticket read — use `jira-get 'issue/KEY-123?fields=summary,status'` or `ops-agent --tool jira_get_issue '{"ticket_id":"KEY-123"}'` directly, without loading this skill. Likewise NOT needed for a single comment or transition — prefer `ops-agent --tool jira_comment` / `jira_transition`; this skill earns its load for issue creation, JQL, attachments, and multi-step write workflows.
-origin: ECC
+metadata:
+  origin: ECC
 ---
 
 # Jira Integration Skill
 
-Write to Jira tickets and Confluence pages (and analyze tickets) directly from
-your AI coding workflow.
-
-> **This repo's policy: prefer direct REST API calls over CLI wrappers.**
-> [chezmoi/dot_config/instructions/agent-defaults.md L12](../../../chezmoi/dot_config/instructions/agent-defaults.md): *"For Jira and Confluence operations, prefer direct REST/API-spec requests with configured tokens over dedicated `jira-cli` or `confluence-cli` wrappers."*
-> Use the **REST path** by default; the MCP integration is a valid alternative
-> only when it's already configured for this user.
+Prefer direct REST API calls with configured tokens, as specified in the
+[agent defaults](../../../chezmoi/dot_config/instructions/agent-defaults.md).
+Use the MCP alternative only when already configured for this user.
 
 ## Reads Don't Need This Skill
 
@@ -36,10 +33,12 @@ attachments, images, and the Confluence pitfall list, backed by the
 task is a Confluence read or write; stay here for Jira, and for linking a
 ticket to an RFC page.
 
-## Standalone, Not Cloud
+## Standalone Jira and Confluence
 
-**The configured Jira and Confluence are self-hosted standalone (Server/Data
-Center) deployments, not Atlassian Cloud.** Everything cloud-shaped fails here:
+These instances run Server/Data Center. Use a bearer PAT, Jira REST v2 and
+plain string bodies with wiki markup. See the
+[REST recipes](references/rest-recipes.md) for Cloud API differences and
+Confluence page moves.
 
 Both hostnames are secrets, not constants — this repo is public. They live
 encrypted in `secrets/ops-agent.yaml` (`ops_agent.jira_base_url`,
@@ -47,15 +46,6 @@ encrypted in `secrets/ops-agent.yaml` (`ops_agent.jira_base_url`,
 materializes them to `~/.config/ops-agent/jira-base-url` and
 `~/.config/confluence/base-url`. Read them from those paths; never inline a
 hostname back into this repo.
-
-
-| Aspect | Cloud (do NOT use) | Standalone (use this) |
-| ------ | ------------------ | --------------------- |
-| Auth | Basic `-u email:api-token` | `Authorization: Bearer <PAT>` |
-| Jira REST version | `/rest/api/3` | `/rest/api/2` |
-| Comment/description bodies | ADF `{"type":"doc",...}` | Plain string (wiki markup) |
-| Token origin | id.atlassian.com | Instance profile → Personal Access Tokens |
-| Confluence page move | `PUT /pages/{id}` v2 API or `/move` | `PUT /rest/api/content/{id}` with `ancestors` (the `/move` endpoint 404s on this DC version) |
 
 ## Credentials
 

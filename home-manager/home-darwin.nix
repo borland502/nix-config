@@ -176,7 +176,7 @@
   codexSkillNames = builtins.attrNames (lib.filterAttrs (name: type: name != ".system" && type == "directory") codexSkillEntries);
   codexSkillConfigFiles = builtins.listToAttrs (map (name:
     lib.nameValuePair "codex/skills/${name}" {
-      source = ../ai-tools/skills + "/${name}";
+      source = "${agentInstructions.portableSkills}/${name}";
       force = true;
     })
   codexSkillNames);

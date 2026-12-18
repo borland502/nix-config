@@ -1,6 +1,9 @@
 import contextlib
+import datetime as dt
 import importlib.util
 import io
+import json
+import os
 import sqlite3
 import subprocess
 import sys
@@ -181,6 +184,136 @@ class ScriptIndexTests(unittest.TestCase):
                 index.db.execute("SELECT family FROM script_artifacts").fetchone()[0],
                 "github-review",
             )
+
+
+class ScriptComparisonTests(unittest.TestCase):
+    dates = ("2021-01-01", "2021-01-02", "2021-01-03", "2021-01-03")
+
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name)
+        self.root = self.home / "xdg/codex"
+        self.root.mkdir(parents=True)
+        self.env = {
+            "HOME": str(self.home),
+            "PATH": os.environ["PATH"],
+            "TZ": "EST5",
+            "XDG_CACHE_HOME": str(self.home / "xdg"),
+            "PYTHONDONTWRITEBYTECODE": "1",
+        }
+
+    def script(self, name, time, body="first", root=None):
+        path = (root or self.root) / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(body)
+        stamp = int(dt.datetime.fromisoformat(f"2021-01-{time}-05:00").timestamp())
+        os.utime(path, (stamp, stamp))
+        return path
+
+    def scan(self, *args, success=True):
+        result = subprocess.run(
+            [str(LIB.parent / "bin/executable_cache-scan"), *args],
+            env=self.env,
+            check=False,
+            capture_output=True,
+            text=True,
+        )
+        if success:
+            self.assertEqual(result.returncode, 0, result.stderr)
+            return result.stdout
+        self.assertNotEqual(result.returncode, 0)
+        self.assertNotIn("Traceback", result.stderr)
+        return result.stderr
+
+    def test_comparison_counts_body_copies_dates_and_nested_concentration(self):
+        self.script("review.py", "01T00:00:00")
+        self.script("one/review.py", "01T10:00:00")
+        archive = self.script("one/deeper/review.py", "02T23:59:59", "second")
+        subprocess.run(["zstd", "-q", "-k", str(archive)], check=True)
+        self.script("two/review.py", "02T12:00:00", "third")
+        self.script("other/review.py", "03T00:00:00")
+        self.script("other/aws.py", "03T23:59:59", "fourth")
+        self.script("excluded.py", "04T00:00:00")
+        self.script("node_modules/review.py", "01T12:00:00")
+        args = ("--scripts", "--compare", *self.dates)
+        output = self.scan(*args, "--json")
+        self.assertNotIn(str(self.root), output)
+        data = json.loads(output)
+        self.assertIn("modification", data["basis"])
+        self.assertEqual(data["shared_digests"], 1)
+        first, second = data["windows"]
+        self.assertEqual(
+            first["totals"],
+            {
+                "candidates": 5,
+                "unique": 3,
+                "duplicates": 2,
+                "active_days": 2,
+                "root": 1,
+                "nested": 4,
+                "largest_subtree_share": 0.6,
+            },
+        )
+        self.assertEqual((first["start"], first["end"]), self.dates[:2])
+        self.assertEqual(first["families"]["github-review"], first["totals"])
+        self.assertEqual(second["totals"]["candidates"], 2)
+        self.assertEqual(second["totals"]["largest_subtree_share"], 1)
+        self.assertEqual(second["families"]["cloud-triage"]["unique"], 1)
+        text = self.scan(*args, "--limit", "1")
+        self.assertIn("modification", text)
+        self.assertIn("execution", text)
+        self.assertIn("github-review", text)
+        self.assertNotIn("cloud-triage", text)
+        self.assertIn("largest_subtree_share=60.0%", text)
+
+    def test_same_body_in_different_roots_and_families(self):
+        self.script("batch/review.py", "01T08:00:00")
+        self.script("batch/aws.py", "01T10:00:00", root=self.home / "xdg/claude")
+        args = ("--scripts", "--compare", *self.dates[:2], *self.dates[:2], "--json")
+        first, overlap = json.loads(self.scan(*args))["windows"]
+        self.assertEqual(first, overlap)
+        self.assertEqual(first["totals"]["largest_subtree_share"], 0.5)
+        self.assertEqual(first["totals"]["unique"], 1)
+        self.assertEqual(first["totals"]["duplicates"], 1)
+        self.assertEqual(first["families"]["github-review"]["unique"], 1)
+        self.assertEqual(first["families"]["cloud-triage"]["unique"], 1)
+
+    def test_comparison_reuses_warm_metadata_for_archived_bodies(self):
+        script = self.script("review.sh", "01T10:00:00")
+        subprocess.run(["zstd", "-q", "-k", str(script)], check=True)
+        script.unlink()
+        args = ("--scripts", "--compare", *self.dates, "--json", "--limit", "0")
+        cold = self.scan(*args)
+        first, empty = json.loads(cold)["windows"]
+        self.assertEqual(first["totals"]["candidates"], 1)
+        self.assertEqual(first["totals"]["largest_subtree_share"], 0)
+        self.assertEqual(first["families"], {})
+        self.assertTrue(all(value == 0 for value in empty["totals"].values()))
+        # A second invocation must succeed even if decompression is unavailable.
+        stub = self.home / "zstdcat"
+        stub.write_text("#!/bin/sh\nexit 1\n")
+        stub.chmod(0o700)
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+        self.assertEqual(self.scan(*args), cold)
+
+    def test_comparison_rejects_invalid_ranges_and_incompatible_modes(self):
+        flags = ("--scripts", "--compare")
+        for args in [
+            (*flags, *self.dates[:-1]),
+            (*flags, "2021-02-29", *self.dates[1:]),
+            (*flags, "20210101", *self.dates[1:]),
+            (*flags, "2021-01-05", *self.dates[1:]),
+            (*flags, *self.dates[:-1], "2021-01-02"),
+            (*flags, *self.dates, "--days", "10"),
+            (*flags, *self.dates, "--date", "2021-01-02"),
+            (*flags, *self.dates, "--audit"),
+            ("--compare", *self.dates),
+            ("--scripts", "--json"),
+        ]:
+            with self.subTest(args=args):
+                self.assertIn("--", self.scan(*args, success=False))
+        self.assertFalse((self.home / "xdg/agent-scan-index").exists())
 
 
 if __name__ == "__main__":

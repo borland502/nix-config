@@ -66,6 +66,33 @@ key count once. Different keys can represent the same request, so counts
 across independent installations can overlap. Restored paths are references
 to the original computer. Only local hits can show previews.
 
+## Compare script modification dates
+
+```sh
+cache-scan --scripts --compare 2026-01-01 2026-01-31 2026-02-01 2026-02-28
+cache-scan --scripts --compare 2026-01-01 2026-01-31 2026-02-01 2026-02-28 --json --limit 0
+```
+
+Each pair of dates includes both endpoints in local time. The scanner checks
+retained paths once and reuses metadata for unchanged files. Older files may
+have expired. Modification dates can predate local activity or reflect copying
+or compression. They do not establish when a script ran.
+
+- `candidates` counts matching files, including `.zst` copies. `unique` counts
+  distinct decoded script bodies. `duplicates` counts copies beyond the first.
+  `shared_digests` counts bodies present in both windows. Overlapping windows
+  can count the same path twice.
+- `active_days` counts dates with at least one matching file. `root` counts
+  files directly under a cache root and `nested` counts all deeper files.
+  `largest_subtree_share` divides the largest first-level directory's file
+  count by all candidates in that row. Separate cache roots have separate
+  directories. JSON uses a fraction and text uses a percentage. Empty rows
+  have zero counts and a zero share.
+- `--limit N` shows the same top N families in both windows, ranked by combined
+  file count. Zero keeps totals only. Each family counts its own distinct
+  bodies. A renamed copy may fall into another family. Totals deduplicate
+  across all families, including those outside the limit.
+
 ## Find recurring scripts
 
 ```sh
@@ -81,7 +108,7 @@ sqlite3 -readonly -header -column "$db" '
 `files` counts paths, including archived copies. The digest identifies the
 decoded script text, so copies with different compression can match. Compare
 the two counts to distinguish a family with many different scripts from a
-family with repeated copies of a few scripts. The CLI deduplicates digests
+family with repeated copies of a few scripts. The default `--scripts` view deduplicates digests
 across the whole inventory before assigning each to one family. A digest may
 appear in multiple families in the SQL table when its filenames differ.
 

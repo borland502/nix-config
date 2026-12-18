@@ -26,25 +26,27 @@ completed tasks. Record each task's starting commit before delegation.
 
 ## Task loop
 
-1. Extract the task with `scripts/task-brief PLAN_FILE N`. Hand the implementer
-   that path as requirements, the worktree, file ownership, relevant interfaces,
-   binding global constraints and a report path. State that other agents may be
-   editing and their changes must be preserved. Use a fresh scoped context.
+1. Run `scripts/task-brief PLAN_FILE N` and check it succeeded. The brief
+   includes the plan header and global constraints, then the assigned task.
+   Pass its path, worktree, ownership, interfaces and report path to a fresh
+   implementer. Require preservation of concurrent work.
 2. Answer implementer questions before dependent work. Require implementation,
    appropriate TDD/verification and self-review under the user's commit policy.
    Handle DONE, DONE_WITH_CONCERNS, NEEDS_CONTEXT and BLOCKED explicitly using
    [tiers and status](references/model-tiers-and-status.md).
-3. For DONE, generate `scripts/review-package BASE HEAD`; hand its printed path,
-   brief and report to a task reviewer. BASE is the recorded starting commit,
-   never `HEAD~1` for a multi-commit task. Uncommitted authorized work needs an
-   explicit diff including new files. Both spec and quality verdicts are gates.
+3. For DONE, require both spec and quality verdicts. Reuse a task review only
+   with concrete evidence for both on the same requirements and exact diff.
+   Otherwise give the reviewer the brief, report and path printed by
+   `scripts/review-package BASE HEAD`. Use the recorded base, never `HEAD~1`.
+   For uncommitted work, supply an explicit diff including new files.
 4. Resolve every “cannot verify” item against source and requirements. Fix
    supported Critical/Important findings, verify covering tests and re-review
    before the next task. Record Minor findings in the ledger for final triage.
    Do not suppress findings or pre-rate severity in reviewer prompts. Conflicts
    with binding plan text need the user's decision, not a silent contradiction.
 5. Append `Task N: complete (commits BASE..HEAD, review clean)` only when the
-   evidence supports it. Provide concise progress while continuing the plan.
+   evidence supports it. For uncommitted work, record the reviewed diff path
+   instead of a commit range. Provide concise progress as you continue.
 
 ## Model and review bounds
 
@@ -68,6 +70,13 @@ artifact contracts and recovery. Pass paths and commit IDs; do not paste whole
 reports, plans, diffs or prior-task history into prompts. For fallback roles use the
 [implementer](implementer-prompt.md), [task reviewer](task-reviewer-prompt.md) and
 [final reviewer](../git-request-review/code-reviewer.md) templates.
+
+## Controller verification
+
+After whole-branch review, the controller runs the plan's closing checks on
+the final tree. Record each command, actual exit code and private log path in
+`progress.md`. Check actual results against the plan. Resolve failures and rerun affected checks after changes.
+Report any blocked checks and withhold completion until required checks pass.
 
 After all gates pass, use [git-finish-branch](../git-finish-branch/SKILL.md).
 Merging, pushing or activation still requires the user's actual authorization.

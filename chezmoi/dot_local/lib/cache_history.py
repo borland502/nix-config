@@ -16,7 +16,7 @@ from pathlib import Path
 
 from agent_tools.event_index import index_path
 from agent_tools.paths import agent_homes, log_roots
-from cache_scan import native_paths
+from agent_tools.transcripts import native_paths, stamp
 
 HOME = Path.home()
 DIRECTORY = index_path().parent
@@ -73,21 +73,6 @@ def mac(key, text):
 
 def tokens(key, text):
     return {mac(key, "w:" + word) for word in re.findall(r"[^\W_]+", text.casefold())}
-
-
-def stamp(v):
-    try:
-        if isinstance(v, (int, float)):
-            value = v / 1000 if v > 10**11 else v
-        else:
-            value = dt.datetime.fromisoformat(
-                v.removesuffix("Z") + "+00:00" if v.endswith("Z") else v
-            ).timestamp()
-        if 0 < value < 253402300800:
-            return value
-    except (ValueError, TypeError, OverflowError, AttributeError):
-        pass
-    return None
 
 
 def files(root):

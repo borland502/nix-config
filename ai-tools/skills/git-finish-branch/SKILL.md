@@ -9,7 +9,7 @@ description: Use when implementation is complete, all tests pass, and you need t
 
 Guide completion of development work by presenting clear options and handling chosen workflow.
 
-**Core principle:** Verify tests → Detect environment → Present options → Execute choice → Clean up.
+**Core principle:** Verify tests → Detect environment → Present options → Execute choice → Check cleanup authorization.
 
 **Announce at start:** "I'm using the git-finish-branch skill to complete this work."
 
@@ -67,8 +67,10 @@ Or ask: "This branch split from main - is that correct?"
 
 Read [integration choices and cleanup](references/integration.md) before
 presenting options or taking action. Respect the user's existing choice.
-Preserve worktrees for PRs and when keeping work as-is. Check ownership
-and verify the merge before removing a merged workspace.
+Preserve worktrees for PRs and when keeping work as-is. Only after a verified
+merge or confirmed discard and explicit removal selection, follow
+[guarded cleanup](../git-worktrees/references/guarded-cleanup.md). Use the
+[shared guard](../git-worktrees/scripts/worktree-guard.py) for every removal.
 
 ## Common Mistakes
 
@@ -85,25 +87,19 @@ and verify the merge before removing a merged workspace.
 ### Cleaning up worktree for Option 2
 
 - **Problem:** Remove worktree user needs for PR iteration
-- **Fix:** Only cleanup for Options 1 and 4
+- **Fix:** Preserve PR worktrees
 
 ### Deleting branch before removing worktree
 
 - **Problem:** `git branch -d` fails because worktree still references the branch
-- **Fix:** Merge first, remove worktree, then delete branch
+- **Fix:** Check authorization and branch identity again after removal
 
-### Running git worktree remove from inside the worktree
+### Mistaking location for ownership
 
-- **Problem:** Command fails silently when CWD is inside the worktree being removed
-- **Fix:** Always `cd` to main repo root before `git worktree remove`
-
-### Cleaning up harness-owned worktrees
-
-- **Problem:** Removing a worktree the harness created causes phantom state
-- **Fix:** Only clean up worktrees under `.worktrees/`, `worktrees/`, or
-  `${XDG_CACHE_HOME:-$HOME/.cache}/git-worktrees/`. A worktree under
-  `.claude/worktrees/` was placed by `EnterWorktree(name=…)` and is harness-owned
-  — leave it and use `ExitWorktree`.
+Match the recorded checkout before changing directories. Preserve worktrees
+whose origin is uncertain. A `.claude/worktrees/` checkout placed by
+`EnterWorktree(name=…)` belongs to the harness. Leave it in place and use
+`ExitWorktree` with the keep action.
 
 ### No confirmation for discard
 
@@ -128,9 +124,9 @@ and verify the merge before removing a merged workspace.
 - Merge without verifying tests on result
 - Delete work without confirmation
 - Force-push without explicit request
-- Remove a worktree before confirming merge success
+- Remove a merged worktree before verifying the merge
 - Clean up worktrees you didn't create (provenance check)
-- Run `git worktree remove` from inside the worktree
+- Force cleanup or prune other worktree registrations
 
 **Always:**
 
@@ -138,6 +134,6 @@ and verify the merge before removing a merged workspace.
 - Detect environment before presenting menu
 - Present exactly 4 options (or 3 for detached HEAD)
 - Get typed confirmation for Option 4
-- Clean up worktree for Options 1 & 4 only
-- `cd` to main repo root before worktree removal
-- Run `git worktree prune` after removal
+- Keep detached or externally managed worktrees
+- Check cleanup from the main checkout root and preserve both branch and
+  worktree on any refusal
