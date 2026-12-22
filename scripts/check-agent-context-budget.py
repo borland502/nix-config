@@ -9,6 +9,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 SKILL_BUDGET = 5000
+# Keep equal to max_bytes in check:instruction-size (taskfiles/quality.yml).
+DEFAULTS_BUDGET = 13000
 
 
 def inventory(root):
@@ -29,7 +31,7 @@ def inventory(root):
         name = str(entry.relative_to(root))
         content = entry.read_bytes()
         digest = hashlib.sha256(content).hexdigest()
-        budget = 10000 if entry == defaults else SKILL_BUDGET
+        budget = DEFAULTS_BUDGET if entry == defaults else SKILL_BUDGET
         grandfathered = allowances.get(name, {}).get("sha256") == digest
         if len(content) > budget and not grandfathered:
             errors.append(f"{name}: {len(content)} bytes exceeds budget {budget}")

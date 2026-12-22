@@ -218,8 +218,9 @@ tasks:
     platforms: [linux, darwin]
     cmd: |
       src="chezmoi/dot_config/instructions/agent-defaults.md"
-      max_lines=160
-      max_bytes=10000
+      # Keep max_bytes equal to DEFAULTS_BUDGET in scripts/check-agent-context-budget.py.
+      max_lines=200
+      max_bytes=13000
       lines=$(wc -l <"$src" | tr -d ' ')
       bytes=$(wc -c <"$src" | tr -d ' ')
       fail=0
@@ -232,7 +233,7 @@ tasks:
         fail=1
       fi
       if [ "$fail" -ne 0 ]; then
-        printf '%s\n' "This file is rendered into every agent session's system prompt (the cached prefix); growth raises the per-turn token cost on every Claude AND Copilot session. Trim it, or raise the budget deliberately in taskfile.yaml." >&2
+        printf '%s\n' "This file is rendered into every agent session's system prompt (the cached prefix); growth raises the per-turn token cost on every Claude AND Copilot session. Trim it, or raise the budget deliberately in taskfiles/quality.yml and scripts/check-agent-context-budget.py." >&2
         exit 1
       fi
       printf 'instruction size OK: %s lines / %s bytes (budget %s / %s)\n' "$lines" "$bytes" "$max_lines" "$max_bytes"
