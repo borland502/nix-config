@@ -351,7 +351,7 @@ print "  log: $log_file"
 # Foreground runs own the mount for their whole lifetime, so tear it down on
 # exit however that happens. Backgrounded and systemd-supervised runs are
 # unmounted by --unmount instead.
-if ((!daemon)); then
+if ((! daemon)); then
 	trap 'unmount_it' INT TERM EXIT
 fi
 

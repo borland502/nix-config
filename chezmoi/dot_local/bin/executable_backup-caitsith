@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S zsh -f
 # Mirror caitsith's irreplaceable state to alisaie: emulator saves plus the scraped
 # artwork/video that cost days of ScreenScraper quota to build. ROMs are excluded --
 # alisaie is already their master copy.
@@ -6,22 +6,23 @@
 # chezmoi deploys this script (tifa only, see .chezmoiignore.tmpl);
 # home-manager/modules/caitsith-backup.nix runs it daily. The caitsith and
 # alisaie rclone remotes are the same ones rclone-mounts.nix mounts.
-set -u
+emulate -R zsh
+setopt no_unset
 LOG="${HOME}/.cache/claude/backup-caitsith.log"
 SRC_ROMS=caitsith:share/roms
 SRC_SAVES=caitsith:share/saves
 DST=alisaie:NetBackup/caitsith
 ts() { date '+%F %T'; }
-echo "[$(ts)] backup start" >> "$LOG"
+echo "[$(ts)] backup start" >>"$LOG"
 
 # saves stay a true mirror, so --max-delete guards the catastrophic case: if the
 # USB-attached SD card fails and the share mounts empty, a plain sync would
 # faithfully erase the backup too.
 rclone sync "$SRC_SAVES" "$DST/saves" \
-  --max-delete 200 --transfers 8 --checkers 8 --retries 3 \
-  --stats 300s --stats-one-line >> "$LOG" 2>&1
+	--max-delete 200 --transfers 8 --checkers 8 --retries 3 \
+	--stats 300s --stats-one-line >>"$LOG" 2>&1
 rc_saves=$?
-echo "[$(ts)] saves rc=$rc_saves" >> "$LOG"
+echo "[$(ts)] saves rc=$rc_saves" >>"$LOG"
 
 # The media leg is copy, NOT sync: it adds new and updated artwork but never
 # deletes. Purging games from caitsith therefore leaves their scraped media intact
@@ -31,13 +32,13 @@ echo "[$(ts)] saves rc=$rc_saves" >> "$LOG"
 # Consequence: roms-media is an accumulating archive, not a mirror. Orphans build
 # up until pruned deliberately.
 rclone copy "$SRC_ROMS" "$DST/roms-media" \
-  --include '/*/images/**' --include '/*/videos/**' \
-  --transfers 8 --checkers 8 --retries 3 \
-  --stats 300s --stats-one-line >> "$LOG" 2>&1
+	--include '/*/images/**' --include '/*/videos/**' \
+	--transfers 8 --checkers 8 --retries 3 \
+	--stats 300s --stats-one-line >>"$LOG" 2>&1
 rc_media=$?
-echo "[$(ts)] media rc=$rc_media" >> "$LOG"
+echo "[$(ts)] media rc=$rc_media" >>"$LOG"
 if [ "${rc_saves:-1}" -ne 0 ] || [ "${rc_media:-1}" -ne 0 ]; then
-  echo "[$(ts)] BACKUP FAILED (saves=$rc_saves media=$rc_media)" >> "$LOG"
-  exit 1
+	echo "[$(ts)] BACKUP FAILED (saves=$rc_saves media=$rc_media)" >>"$LOG"
+	exit 1
 fi
-echo "[$(ts)] backup done OK" >> "$LOG"
+echo "[$(ts)] backup done OK" >>"$LOG"

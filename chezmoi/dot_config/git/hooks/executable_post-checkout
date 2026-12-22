@@ -19,6 +19,6 @@ fi
 if [ -x "$helper" ]; then
 	"$helper" --hook || true
 else
-	bash "$helper" --hook || true
+	zsh -f "$helper" --hook || true
 fi
 exit 0
