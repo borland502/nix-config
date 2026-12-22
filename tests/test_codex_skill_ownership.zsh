@@ -41,6 +41,22 @@ if validate $tmp/source $tmp/target git-worktrees $tmp/empty-manifest; then
 	fail 'unowned differing skill was incorrectly accepted'
 fi
 
+# A link Home Manager generated is owned even after the skill's content changes
+# or its old store path is collected (these targets do not exist).
+hm_skills=/nix/store/00000000000000000000000000000000-home-manager-files/.config/codex/skills
+ln -s $hm_skills/git-worktrees $tmp/managed-link
+validate $tmp/source $tmp/managed-link git-worktrees $tmp/empty-manifest ||
+	fail 'a Home Manager link to an older generation was rejected'
+
+# Links to another skill or outside Home Manager's files stay protected.
+ln -s $hm_skills/other-skill $tmp/mismatched-link
+ln -s $tmp/target $tmp/independent-link
+for link in $tmp/mismatched-link $tmp/independent-link; do
+	if validate $tmp/source $link git-worktrees $tmp/empty-manifest; then
+		fail "an unowned link was accepted: $link"
+	fi
+done
+
 # Bad arguments: wrong count is a usage error; a path-like name is refused.
 rc=0
 validate $tmp/source $tmp/target 2>/dev/null || rc=$?

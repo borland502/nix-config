@@ -33,6 +33,12 @@ if [[ -f $manifest ]] && grep -Fxq -- $name $manifest; then
 fi
 
 if [[ -L $target ]]; then
+	# Home Manager links each skill through its own files tree. Check that first
+	# hop: the derivation behind it can be renamed, and its content changes on
+	# every skill edit.
+	case $(readlink $target) in
+	/nix/store/*-home-manager-files/*/codex/skills/"$name") exit 0 ;;
+	esac
 	resolved_target=$(readlink -f $target)
 	case $resolved_target in
 	/nix/store/*-hm_*) exit 0 ;;
