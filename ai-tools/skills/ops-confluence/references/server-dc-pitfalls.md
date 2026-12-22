@@ -78,3 +78,17 @@ to the REST root and do not prepend `/rest/api`.
 ## `Connection reset by peer` is usually the VPN
 
 Transient and bursty. Retry 2–3 times with short backoff before re-diagnosing.
+
+## MCP fallback
+
+When a Confluence MCP server is missing, disconnected, signed out, or returns an
+error, use `confluence-get` and `confluence-page` for the rest of the task. Do
+not ask first or keep retrying the MCP. Mention the switch in the final report.
+
+- **After a failed write, read before repeating it.** A timed-out create or
+  update may have succeeded. Check the parent's children or the page version so
+  the fallback does not duplicate a page or overwrite an edit.
+- **Do not route around a refusal.** If the user or a permission rule declined
+  the call, stop and report it. The fallback covers tool failures only.
+- **Keep the same target.** The helpers reach the self-hosted instance. If the
+  MCP was working on an Atlassian Cloud site, report the failure instead.

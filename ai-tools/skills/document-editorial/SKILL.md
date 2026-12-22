@@ -43,9 +43,9 @@ or remove a negative condition merely to make a sentence positive.
   relative links, and anchors when revising.
 - **Pull requests.** Follow the repository template. Name the change in the
   title. In the description, explain why it matters, what behavior changes,
-  and which checks ran. In a review comment, identify the affected behavior
-  and its consequence. In a reply, answer the question or identify the fix
-  and how it was verified.
+  and which checks ran. Use absolute URLs. In a review comment, identify
+  the affected behavior and its consequence. In a reply, answer the question or
+  identify the fix and how it was verified.
 - **Jira tickets.** Give the summary a specific outcome or symptom. Preserve
   scope, issue keys, and field structure. For a bug, distinguish observed and
   expected behavior. Phrase agreed acceptance criteria as observable outcomes.

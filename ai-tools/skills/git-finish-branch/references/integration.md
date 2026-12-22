@@ -60,6 +60,16 @@ after they pass.
 git push -u origin <feature-branch>
 ```
 
+Use absolute URLs for every link in the PR description. GitHub resolves a
+relative path such as `docs/guide.md` against the PR's URL, so it returns 404.
+Link a file by commit so the link outlives the branch:
+
+```markdown
+[guide](https://github.com/OWNER/REPO/blob/FULL_COMMIT_SHA/docs/guide.md)
+```
+
+Push the commit first, and update the link if a later commit changes the file.
+
 **Do NOT clean up worktree** — user needs it alive to iterate on PR feedback.
 
 ### Option 3: Keep As-Is
