@@ -21,6 +21,8 @@ That makes "attach with the same name" the right way to revise a diagram.
 
 ## Writing a Page Body
 
+Decide what belongs in the body first: see [page content](page-content.md).
+
 Save the original page and its version before editing. Build the replacement
 storage XHTML in the agent cache, preserving the page content you intend to
 keep, then pass `--body-file` and that original `--expected-version`. Keep large

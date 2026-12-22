@@ -67,8 +67,9 @@ which check was skipped. Check XHTML validity and Confluence macros separately.
 
 ## Preserve the output format
 
-- **Confluence:** Use the available Confluence workflow. Edit prose text while
-  retaining storage macros, code bodies, mentions, attachments, and link targets.
+- **Confluence:** Use [ops-confluence](../ops-confluence/SKILL.md), including its
+  page-content rules. Edit prose while retaining storage macros, code bodies,
+  mentions, attachments, and link targets.
   Lint a separate prose/source copy when storage markup needs conversion; never
   publish the flattened copy as the replacement page.
 - **Word/DOCX:** Use the available document-editing skill to retain styles,
