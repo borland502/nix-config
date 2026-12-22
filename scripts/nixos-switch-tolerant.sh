@@ -81,7 +81,7 @@ only_user_dbus_failures() {
 			return 1
 		fi
 	done <"$1"
-	((saw_failure && !active_dbus && !active_context))
+	((saw_failure && ! active_dbus && ! active_context))
 }
 
 if ((rc == 4)) && only_user_dbus_failures "$log"; then

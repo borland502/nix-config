@@ -11,7 +11,8 @@
 
   # systemd user units do not inherit the login shell's PATH. Nix profile first
   # so the scheduled run uses the same rclone as rclone-mounts.nix and an
-  # interactive run; the OS paths cover bash and coreutils.
+  # interactive run; the OS paths cover coreutils. The script's zsh
+  # shebang also resolves through this PATH.
   unitPath = lib.concatStringsSep ":" [
     "${config.home.profileDirectory}/bin"
     "${homeDirectory}/.local/bin"

@@ -1,4 +1,4 @@
-#!/bin/bash
+#!/usr/bin/env -S zsh -f
 # Restart kdeconnectd when it hangs.
 #
 # Observed twice on 2026-09-04, roughly 8 hours apart: the process stays alive
@@ -13,16 +13,19 @@
 #
 # chezmoi deploys this script; home-manager/modules/kdeconnect-watchdog.nix
 # schedules it every 5 minutes on tifa.
-set -uo pipefail
+emulate -R zsh
+# zsh lowers the priority of background jobs by default; the daemon started below
+# must keep the normal one.
+setopt no_unset pipe_fail no_bg_nice
 
 export DBUS_SESSION_BUS_ADDRESS="${DBUS_SESSION_BUS_ADDRESS:-unix:path=/run/user/$(id -u)/bus}"
 
 pid=$(pgrep -x kdeconnectd | head -1)
-[ -n "$pid" ] || exit 0   # not running; autostart/DBus will handle it
+[ -n "$pid" ] || exit 0 # not running; autostart/DBus will handle it
 
 if timeout 8 dbus-send --session --print-reply --dest=org.kde.kdeconnect \
-     /modules/kdeconnect org.freedesktop.DBus.Introspectable.Introspect >/dev/null 2>&1; then
-  exit 0
+	/modules/kdeconnect org.freedesktop.DBus.Introspectable.Introspect >/dev/null 2>&1; then
+	exit 0
 fi
 
 logger -t kdeconnect-watchdog "kdeconnectd pid $pid alive but DBus unresponsive; restarting"
@@ -32,15 +35,15 @@ kill -TERM "$pid" 2>/dev/null
 sleep 4
 # A wedged event loop may never handle SIGTERM -- escalate.
 if kill -0 "$pid" 2>/dev/null; then
-  logger -t kdeconnect-watchdog "pid $pid ignored SIGTERM; sending SIGKILL"
-  kill -KILL "$pid" 2>/dev/null
-  sleep 3
+	logger -t kdeconnect-watchdog "pid $pid ignored SIGTERM; sending SIGKILL"
+	kill -KILL "$pid" 2>/dev/null
+	sleep 3
 fi
 if ! pgrep -x kdeconnectd >/dev/null 2>&1; then
-  timeout 8 dbus-send --session --dest=org.kde.kdeconnect --type=method_call \
-    --print-reply / org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1 || true
-  sleep 3
-  pgrep -x kdeconnectd >/dev/null 2>&1 || setsid /usr/bin/kdeconnectd >/dev/null 2>&1 </dev/null &
+	timeout 8 dbus-send --session --dest=org.kde.kdeconnect --type=method_call \
+		--print-reply / org.freedesktop.DBus.Peer.Ping >/dev/null 2>&1 || true
+	sleep 3
+	pgrep -x kdeconnectd >/dev/null 2>&1 || setsid /usr/bin/kdeconnectd >/dev/null 2>&1 </dev/null &
 fi
 sleep 4
 newpid=$(pgrep -x kdeconnectd | head -1)

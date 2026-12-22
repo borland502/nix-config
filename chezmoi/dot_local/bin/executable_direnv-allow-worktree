@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/usr/bin/env -S zsh -f
 # direnv-allow-worktree — approve a linked git worktree's .envrc for direnv
 # when its bytes match content you have already approved.
 #
@@ -11,9 +11,8 @@
 #      master), so an unreviewed local edit in the main checkout is not spread.
 # Anything else is reported and left blocked for a manual review and
 # `direnv allow`. The main checkout's own .envrc is never touched.
-#
-# Bash 3.2 compatible: macOS /bin/bash may run this from a git hook.
-set -euo pipefail
+emulate -R zsh
+setopt err_exit no_unset pipe_fail
 
 me=direnv-allow-worktree
 usage() {
@@ -63,7 +62,7 @@ finish() { # finish STATUS — hooks never fail a checkout
 
 for tool in git direnv jq; do
 	if ! command -v "$tool" >/dev/null 2>&1; then
-		((hook)) || echo "$me: $tool not found" >&2
+		((hook)) || print -ru2 -- "$me: $tool not found"
 		finish 2
 	fi
 done
@@ -71,7 +70,7 @@ done
 physical() { (cd -- "$1" 2>/dev/null && pwd -P); }
 
 top=$(git -C "$dir" rev-parse --show-toplevel 2>/dev/null) || {
-	((hook)) || echo "$me: not inside a git working tree: $dir" >&2
+	((hook)) || print -ru2 -- "$me: not inside a git working tree: $dir"
 	finish 2
 }
 top=$(physical "$top")
@@ -85,7 +84,7 @@ while IFS= read -r line; do
 	esac
 done < <(git -C "$top" worktree list --porcelain)
 if [ -z "$main" ] || ((main_bare)); then
-	((hook)) || echo "$me: no main checkout to compare with" >&2
+	((hook)) || print -ru2 -- "$me: no main checkout to compare with"
 	finish 2
 fi
 main=$(physical "$main")
@@ -103,13 +102,13 @@ rc_status() {
 refuse() { # refuse WORKTREE REASON...
 	local wt=$1
 	shift
-	echo "$me: left $wt/.envrc blocked: $*" >&2
+	print -ru2 -- "$me: left $wt/.envrc blocked: $*"
 	return 1
 }
 
 default_ref=''
 for ref in "$(git -C "$main" symbolic-ref -q --short refs/remotes/origin/HEAD 2>/dev/null || true)" main master; do
-	if [ -n "$ref" ] && git -C "$main" rev-parse -q --verify "$ref^{commit}" >/dev/null; then
+	if [ -n "$ref" ] && git -C "$main" rev-parse -q --verify "${ref}^{commit}" >/dev/null; then
 		default_ref=$ref
 		break
 	fi
@@ -125,7 +124,7 @@ approve() { # approve WORKTREE — 0 approved or nothing to do, 1 left blocked
 	fi
 	case $(rc_status "$wt") in
 	0)
-		((hook)) || echo "$me: $rc is already approved"
+		((hook)) || print -r -- "$me: $rc is already approved"
 		return 0
 		;;
 	2)
@@ -147,7 +146,7 @@ approve() { # approve WORKTREE — 0 approved or nothing to do, 1 left blocked
 		refuse "$wt" "no default branch to compare with; run: git remote set-head origin --auto"
 		return
 	fi
-	got=$(git -C "$main" rev-parse -q --verify "$default_ref:.envrc" 2>/dev/null || true)
+	got=$(git -C "$main" rev-parse -q --verify "${default_ref}:.envrc" 2>/dev/null || true)
 	if [ "$got" != "$want" ]; then
 		refuse "$wt" "$main_rc differs from the copy on $default_ref"
 		return
@@ -163,20 +162,20 @@ approve() { # approve WORKTREE — 0 approved or nothing to do, 1 left blocked
 		refuse "$wt" "it changed while being approved"
 		return
 	fi
-	echo "$me: approved $rc (matches $main_rc and $default_ref)"
+	print -r -- "$me: approved $rc (matches $main_rc and $default_ref)"
 }
 
-status=0
+exit_code=0
 if ((all)); then
 	while IFS= read -r line; do
 		case $line in
 		"worktree "*)
 			wt=$(physical "${line#worktree }") || continue
-			approve "$wt" || status=1
+			approve "$wt" || exit_code=1
 			;;
 		esac
 	done < <(git -C "$top" worktree list --porcelain)
 else
-	approve "$top" || status=1
+	approve "$top" || exit_code=1
 fi
-finish "$status"
+finish "$exit_code"
