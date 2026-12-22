@@ -59,11 +59,12 @@ read that file on demand instead of asking the user.
   `~/.config/sops/age/keys.txt` decrypts all nix-managed secrets. For AWS,
   prefer `source ~/.local/bin/kac ensure` over `~/.aws/credentials` and
   `AWS_PROFILE`, which are frequently stale (`ExpiredTokenException`).
-- For Jira and Confluence operations, prefer direct REST/API-spec requests with
-  the configured tokens over `jira-cli` / `confluence-cli` wrappers.
-- For GitHub repository, issue, release, and pull request operations, prefer
-  GitHub's official MCP server when available; otherwise prefer the git and gh
-  CLIs over other repository MCP integrations.
+- For Jira and Confluence, prefer direct REST requests with the configured
+  tokens over `jira-cli` / `confluence-cli`. If a Confluence MCP is unavailable
+  or fails, switch to REST without asking.
+- For GitHub operations, prefer GitHub's official MCP server when available;
+  otherwise prefer the git and gh CLIs over other repository MCP integrations.
+  Use absolute URLs in PR descriptions; relative links break there.
 - Deployment, migration, and remote-host plans state the target's environment
   before the first task. On a **development or non-production** target — a name
   or tag carrying dev/test/qa/sandbox/staging/scratch/lab, a personal or lab

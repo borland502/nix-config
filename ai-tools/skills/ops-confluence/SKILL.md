@@ -14,7 +14,9 @@ encrypted in `secrets/ops-agent.yaml` (`ops_agent.confluence_base_url`) and is
 materialized to `~/.config/confluence/base-url`; the `confluence-*` helpers
 below already read it from there.
 
-Two helpers own the boilerplate. Reach for them before hand-rolling `curl`:
+Two REST helpers own the boilerplate; use them before hand-rolling `curl`. If a
+Confluence MCP is unavailable or fails, switch to them without asking
+([MCP fallback](references/server-dc-pitfalls.md#mcp-fallback)):
 
 | Need | Command |
 | --- | --- |
