@@ -1,6 +1,6 @@
 ---
 name: ops-confluence
-description: Use when reading or writing Confluence pages, uploading or replacing attachments, embedding images or diagrams in a page, re-parenting or moving a page, or debugging a Confluence REST failure (HTTP 400 "same file name", 404 on /move or /api/v2/pages, a blanked page body, a jq parse error on an HTML error body). Covers the self-hosted Server/DC instance, not Atlassian Cloud.
+description: Use when drafting, reading or writing Confluence pages, uploading or replacing attachments, embedding images or diagrams in a page, re-parenting or moving a page, or debugging a Confluence REST failure (HTTP 400 "same file name", 404 on /move or /api/v2/pages, a blanked page body, a jq parse error on an HTML error body). Covers the self-hosted Server/DC instance, not Atlassian Cloud.
 ---
 
 # Confluence (Server/DC)
@@ -31,6 +31,13 @@ Two helpers own the boilerplate. Reach for them before hand-rolling `curl`:
 Both read credentials from `~/.config/confluence/{base-url,token}` (sops-managed;
 see the sec-credentials skill) and keep the token out of argv. Run
 `confluence-page --help` for full flags rather than guessing.
+
+## Write pages for people
+
+A page body explains its subject to teammates. Agent plans, prompts, task
+checklists and evidence logs go in an attachment (preferred) or an appendix at
+the end, even when the request is to publish a plan. Before drafting a new page
+or rewriting a body, read [page content](references/page-content.md).
 
 ## The Model You Must Hold
 
