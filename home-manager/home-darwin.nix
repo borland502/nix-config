@@ -165,6 +165,7 @@
     '';
   };
   keychainCaBundle = "${config.xdg.dataHome}/ca-certificates/keychain-bundle.pem";
+  agentThemes = import ./lib/agent-themes.nix {inherit lib;};
   codexHome = "${config.xdg.configHome}/codex";
   # Keep local test bytecode and unrelated files out of the LaunchAgent.
   codexUsageScripts = builtins.path {
@@ -763,6 +764,8 @@ in {
     codexSkillConfigFiles
     // {
       "codex/AGENTS.md".source = agentInstructions.codex;
+      # Listed in /theme; select it there once.
+      "codex/themes/${agentThemes.slug}.tmTheme".text = agentThemes.codex;
       # Allow rules for read-only network helpers (jira-get, ops-agent's read
       # tools, gh-run-logs) so they skip the sandbox's network block and the
       # escalation prompt. Codex still writes interactive approvals to its own
