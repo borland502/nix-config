@@ -10,6 +10,7 @@
   xdgConfigHome = "${homeDirectory}/.config";
   xdgStateHome = "${homeDirectory}/.local/state";
   modelTierResolver = import ../lib/model-tier-resolver.nix {inherit pkgs;};
+  agentThemes = import ../lib/agent-themes.nix {inherit lib;};
   agentHooks = import ../lib/agent-hooks.nix {inherit xdgBinHome;};
   copilotLogBashHook = agentHooks.copilot "bash";
   copilotLogSkillHook = agentHooks.copilot "skill";
@@ -74,6 +75,8 @@ in {
         source = claude;
         force = true;
       };
+      # Listed in /theme; select it there once per host.
+      "claude/themes/${agentThemes.slug}.json".text = agentThemes.claude;
       # The global commit-msg and post-checkout hooks (core.hooksPath below)
       # are chezmoi files under chezmoi/dot_config/git/hooks.
       # Hook scripts are ordinary ~/.local/bin helpers deployed by chezmoi;
