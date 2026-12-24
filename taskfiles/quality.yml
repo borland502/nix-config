@@ -31,6 +31,7 @@ tasks:
     platforms: [linux, darwin]
     cmds:
       - python3 -m unittest discover -s tests -p 'test_*.py'
+      - zsh -f tests/test_audit_cli.zsh
       - zsh -f tests/test_cache_scan_audit.zsh
       - zsh -f tests/test_gh_pr_threads.zsh
       - zsh -f tests/test_git_worktree_audit.zsh

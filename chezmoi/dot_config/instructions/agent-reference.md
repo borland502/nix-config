@@ -681,10 +681,10 @@ go, gopls, govulncheck, delve (`dlv`), go-task (`task`), pkg-config, python3,
 pipx, uv, maven, awscli2, awslogs, aws-sam-cli, bun, docker,
 docker-buildx, docker-compose, overmind, bat, eza, fzf, fd, ripgrep (`rg`),
 sd, jq, yq-go (`yq`), zoxide, direnv, dasel, gron, tmux, age, sops, zstd,
-unzip, p7zip (`7z`/`7za`/`7zr`), alejandra, ncdu, statix, deadnix, nixd,
+unzip, 7-Zip (`7zz`), alejandra, ncdu, statix, deadnix, nixd,
 markdownlint-cli2, ruff, shellcheck, shfmt, yamllint, taplo, unison, chezmoi,
 glow, gum, tealdeer, scrcpy, file, which, tree, rsync, btop, lsof, difftastic
-(`difft`), hyperfine, duf, miller (`mlr`), trippy (`trip`), viddy, ouch,
+(`difft`), hyperfine, duf, miller (`mlr`), viddy,
 watchexec, duckdb, mdq, and zizmor.
 
 Agent notes on the newer tools (measured on macOS, 2026-12-08):
@@ -701,15 +701,11 @@ Agent notes on the newer tools (measured on macOS, 2026-12-08):
   nonzero exit such as 14 means findings, not a crash.
 - **`hyperfine`**: back a performance claim with
   `hyperfine --style basic --warmup 1 --export-json FILE 'old' 'new'`.
-- **`trip`**: pass `-u` to run without root:
-  `trip -u -m json -C 3 HOST`.
 - **`duf`**: use `--json`; the table puts escape codes in captured output.
 - **`watchexec`**: runs until stopped, so start it in the background.
 - **`difft`**: use it only when reformatting hides the real change. Its output
   is usually longer than `git diff`, is not a patch, and exits 0 on differences
   unless you pass `--exit-code`.
-- **`ouch`**: extract into a new directory. With no terminal, extracting into a
-  non-empty one does nothing and still exits 0.
 - **`viddy`**: needs a terminal, so it fails in agent shells.
 
 Known gaps and traps (verified on managed darwin hosts):
@@ -732,7 +728,7 @@ Known gaps and traps (verified on managed darwin hosts):
 
 ### On-demand CLI tools
 
-Use a temporary Nix shell for `gh-dash`, `arp-scan`, `nix-tree`, `dix`, and
+Use a temporary Nix shell for `gh-dash`, `arp-scan`, `nix-tree`, `dix`, `ouch`, and
 `htop`. Each command has the same name as its nixpkgs package. For example,
 run `nix shell nixpkgs#htop --command htop` to open the process viewer.
 
@@ -741,7 +737,13 @@ version of the tool.
 
 ```sh
 nix shell --inputs-from . --no-update-lock-file nixpkgs#nix-tree --command nix-tree
+nix shell --inputs-from . --no-update-lock-file nixpkgs#trippy --command trip -u -m json -C 3 HOST
+nix shell --inputs-from . --no-update-lock-file nixpkgs#ouch --command ouch --help
 ```
+
+Trippy uses the executable `trip`. Pass `-u` to run without root. A temporary
+shell still runs with your user permissions. Use `ouch` only on trusted archives
+and extract into a new directory.
 
 ## macOS (darwin) Quirks
 

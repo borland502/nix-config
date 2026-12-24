@@ -1,0 +1,28 @@
+name: CLI security report
+
+on:
+  schedule:
+    - cron: '37 10 * * 2'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: DeterminateSystems/nix-installer-action@3138316df39ed29be04236d7ffc686fa525866aa # v23
+      - name: Check the pinned Linux CLI builds
+        run: nix develop .#cli-audit --command zsh -f scripts/audit-cli.zsh
+      - name: Summarize dependency matches
+        run: |
+          report="$HOME/.cache/cli-security/latest.log"
+          tail -n 1 "$report" >> "$GITHUB_STEP_SUMMARY"
+          echo '### Matching advisory IDs' >> "$GITHUB_STEP_SUMMARY"
+          awk '/^ID: +RUSTSEC-/ || /^Vulnerability #[0-9]+: GO-/ { print "-", $NF }' "$report" | sort -u >> "$GITHUB_STEP_SUMMARY"
+          cat "$report"

@@ -62,6 +62,21 @@ class Workspace(unittest.TestCase):
 
 
 class Resolution(Workspace):
+    def test_skills_delegate_model_family_selection_to_global_tiers(self):
+        reference = ROOT / "ai-tools/skills/flow-subagent-driven-development/references/model-tiers-and-status.md"
+        guidance = reference.read_text()
+        self.assertIn("agent-reference.md", guidance)
+        self.assertNotRegex(guidance, r"\b(?:sol|terra|luna)\b")
+
+    def test_new_release_floats_without_changing_family(self):
+        models = [
+            model("gpt-6.2-sol"),
+            model("gpt-6.10-sol"),
+            model("gpt-7-astra"),
+            model("gpt-8-sol", visibility="hide"),
+        ]
+        self.assertEqual(tiers_mod.resolve(TIERS, models)["high"], "gpt-6.10-sol")
+
     def test_newest_listed_slug_per_family(self):
         self.assertEqual(json.loads(self.cli("resolve").stdout), RESOLVED)
 

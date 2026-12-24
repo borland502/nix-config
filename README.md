@@ -603,6 +603,23 @@ task hooks:install
 The hooks enforce formatting, generated-instruction consistency, instruction
 size, model-agnostic skill metadata, and public-repository secret hygiene.
 
+### CLI security reports
+
+The weekly CLI security workflow checks selected pinned Linux binaries
+against RustSec and the Go vulnerability database. Run the same check for
+your platform from the repository root.
+
+```sh
+nix develop .#cli-audit --command zsh -f scripts/audit-cli.zsh
+```
+
+Read `$XDG_CACHE_HOME/cli-security/latest.log` (by default
+`~/.cache/cli-security/latest.log`). To scan a deployed profile instead,
+pass its `bin` directory as the final argument. The scanner downloads
+public advisory databases and checks binaries locally. Matches need a
+reachability review. A scanner error fails the job and preserves the last
+complete report.
+
 ### Host package diff
 
 The `Nix Diff` workflow comments on pull requests that change Nix files with the
@@ -662,8 +679,10 @@ old generations, and `task optimize` deduplicates the Nix store.
 
 The primary release inputs currently follow the 26.11 branches for nixpkgs,
 nix-darwin, Home Manager, and Stylix. The lock file pins their exact revisions.
-Some selected desktop packages use the separate nixpkgs unstable input, and
-other inputs follow their own branches. See [flake.nix](flake.nix) for the
+Selected desktop and command-line tools use the separate unstable input.
+[CLI security overrides](nix/cli-security.nix) select newer releases and
+apply temporary fixes until the channels catch up. Review the overrides
+after updating the lock file. See [flake.nix](flake.nix) for the
 authoritative input choices. The branch labels describe the configured sources,
 not proof that a particular host has been activated or tested.
 

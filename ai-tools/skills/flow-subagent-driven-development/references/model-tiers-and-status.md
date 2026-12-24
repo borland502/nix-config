@@ -5,12 +5,11 @@ and fallback roles. Keep the project's responsibilities and tool restrictions.
 Follow the Project roles section in `~/.config/instructions/agent-reference.md`
 if the client's profile would override a global choice.
 
-Pick a capability **tier** for the task — `high`, `mid`, or `low` — then
-resolve the tier to your harness's model via
-`~/.config/instructions/agent-reference.md` § Model Tiers (Claude Code:
-tier aliases; Copilot CLI: the current sol/terra/luna slugs). Never write a
-versioned model ID. Use the lowest tier that can handle the role to
-conserve cost and increase speed.
+Pick the lowest capability tier that can handle the role (`high`, `mid`, or
+`low`). At dispatch, follow the Model Tiers section of
+`~/.config/instructions/agent-reference.md` to resolve the current model
+for your harness. Keep skills and plans independent of model families and
+versions. Honor the user's explicit model and reasoning choices.
 
 **Mechanical implementation tasks** (isolated functions, clear specs, 1-2 files): **low** tier. Most implementation tasks are mechanical when the plan is well-specified.
 

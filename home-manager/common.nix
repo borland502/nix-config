@@ -52,7 +52,6 @@
     wget
     doggo # Readable DNS queries
     nmap # port/service scanning and NSE scripts; also the `ncat`/`ndiff` tools
-    trippy # trip: traceroute and mtr replacement; -u runs it without root
     prettyping # readable ping; zsh.nix wraps `ping HOST` with it, and any flag
     # runs the real ping, because prettyping exits 0 even on failure
     avahi # mDNS/DNS-SD browsing (avahi-browse); how Google/LIFX/Hue/Nest
@@ -226,9 +225,8 @@
 
     # Compression
     unzip
-    p7zip
+    _7zz # Upstream 7-Zip provides the 7zz executable.
     zstd
-    ouch # One command for every archive format
 
     # System monitoring
     btop
