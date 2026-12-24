@@ -2,6 +2,17 @@
 
 ## PR management
 
+For read-only inspection, use `gh pr view` and `gh pr diff`. Pass
+`--repo OWNER/REPO` when the checkout points elsewhere. To include general
+discussion in structured output, request `comments` in `--json`. Inline
+review threads need a separate query.
+
+List commands have result limits. Set `--limit` for a sample and record
+that bound. For a complete REST collection, check pagination with
+`gh api --paginate`. Use `--slurp` if the consumer expects a single array
+of pages. Check the [official gh skill](https://github.com/cli/cli/blob/trunk/skills/gh/SKILL.md)
+for command-specific options and verify them with local help.
+
 For review-thread inspection, use the deployed helper before composing GraphQL:
 
 ```bash
@@ -115,12 +126,10 @@ gh-wait-job <run-id> --job Deploy --repo owner/repo --timeout 2400
 gh run rerun <run-id> --failed
 ```
 
-**Local conventions (this environment):** always land CI logs in the agent
-cache dir via `gh-run-logs` — never `/tmp` (doesn't survive for follow-up
-sessions) and never inline `gh run view --log-failed` dumps into the terminal
-for large runs (buries the log in the session transcript). `monitor-gh-run`
-replaces `sleep N; gh run list` polling loops; both helpers are documented in
-`agent-reference.md`.
+Use `gh-run-logs` to save CI logs in the agent cache so later sessions can
+read them. Avoid `/tmp` for these logs. For large runs, search the saved
+file instead of printing `gh run view --log-failed` into the transcript.
+Use `monitor-gh-run` for polling. See `agent-reference.md` for both helpers.
 
 The default monitor reports an early failure when a job fails, times out or is
 cancelled. `--wait-for-completion` polls the workflow state alone.
