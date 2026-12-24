@@ -1,0 +1,50 @@
+name: Nix Diff
+
+# Comments on a pull request with the packages that change on each host.
+# Informational, so keep it out of the required checks: the path filter would
+# leave a required check pending on pull requests that change no Nix files.
+
+on:
+  pull_request:
+    paths:
+      - flake.lock
+      - '**.nix'
+      - 'pkgs/**'
+      - .github/workflows/nix-diff.yml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  diff:
+    name: Host package diff
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      pull-requests: write # post the comment
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Install Nix
+        uses: DeterminateSystems/nix-installer-action@c5a866b6ab867e88becbed4467b93592bce69f8a # v21
+
+      # Compares derivations without building, so Linux can cover the Mac too.
+      - name: Compare hosts with the base branch
+        uses: natsukium/nix-diff-action@98f606826342376a063160500a3ebf8664d933e9 # v1.2.1
+        with:
+          comment-strategy: update
+          attributes: |
+            - displayName: linux
+              attribute: nixosConfigurations.linux.config.system.build.toplevel
+            - displayName: wsl
+              attribute: nixosConfigurations.wsl.config.system.build.toplevel
+            - displayName: darwin
+              attribute: darwinConfigurations.darwin.system

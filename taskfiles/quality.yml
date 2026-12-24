@@ -131,6 +131,7 @@ tasks:
     platforms: [linux, darwin]
     cmds:
       - task: lint:nix
+      - task: lint:actions
       - task: lint:md
       - task: lint:sh
       - task: lint:py
@@ -170,6 +171,11 @@ tasks:
         exit 1
       fi
       echo 'model-agnostic OK: no versioned model IDs in ai-tools/'
+
+  lint:actions:
+    desc: Audit GitHub Actions workflows and Dependabot config for security issues
+    platforms: [linux, darwin]
+    cmd: zizmor --offline --no-progress .github
 
   lint:md:
     desc: Lint markdown files (skips vendored deps, .worktrees/, ai-tools/, secrets/, chezmoi-generated agent instructions, and the CLAUDE.md pointer)
