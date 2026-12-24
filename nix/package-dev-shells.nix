@@ -3,7 +3,7 @@
   goShell = package:
     pkgs.mkShell {
       inputsFrom = [package];
-      packages = with pkgs; [go gopls go-task];
+      packages = with pkgs; [goForCli gopls go-task];
     };
   pythonTools = with pkgs; [go-task ruff];
   typesPygments = pkgs.python3Packages.buildPythonPackage rec {

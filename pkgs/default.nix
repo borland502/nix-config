@@ -9,12 +9,12 @@
 # here, so a scratch directory can never become part of the build.
 pkgs: {
   editorial-lint = pkgs.callPackage ./editorial-lint {};
-  gopwgen = pkgs.callPackage ./gopwgen {};
+  gopwgen = pkgs.callPackage ./gopwgen {buildGoModule = pkgs.buildGoCli or pkgs.buildGoModule;};
   htmlpdf = pkgs.python3.pkgs.callPackage ./htmlpdf {
     pymupdf = pkgs.python3.pkgs.callPackage ./htmlpdf/pymupdf.nix {};
   };
   shop-scan = pkgs.callPackage ./shop-scan {};
   technitium-dash = pkgs.python3.pkgs.callPackage ./technitium-dash {};
   vale = pkgs.callPackage ./vale {};
-  wordgen = pkgs.callPackage ./wordgen {};
+  wordgen = pkgs.callPackage ./wordgen {buildGoModule = pkgs.buildGoCli or pkgs.buildGoModule;};
 }

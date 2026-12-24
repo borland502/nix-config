@@ -89,7 +89,7 @@
     (maven.override {jdk_headless = config.programs.java.package;})
 
     # Go toolchain
-    go
+    goForCli
     gopls
     govulncheck
     delve

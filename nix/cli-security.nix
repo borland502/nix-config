@@ -2,6 +2,7 @@
 # catches up, and stop applying backports when a fixed release becomes available.
 {
   stable,
+  stock,
   unstable,
 }: let
   inherit (stable.lib) versionAtLeast;
@@ -13,30 +14,64 @@
   editorPkgs = sourceFor "neovim-unwrapped";
   editor = editorPkgs.neovim-unwrapped;
   mlr = newer "miller";
+  # A global compiler override rebuilds native dependencies that use Go
+  # during their build, including libcap and AWS-LC. Keep the compiler and
+  # the tools that ship its standard library in their own package set.
+  goTools =
+    if versionAtLeast stock.go.version "1.27.5"
+    then stock
+    else
+      stock.extend (_: prev: {
+        go_1_27 = prev.go_1_27.overrideAttrs {
+          version = "1.27.5";
+          src = prev.fetchurl {
+            url = "https://go.dev/dl/go1.27.5.src.tar.gz";
+            hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
+          };
+        };
+      });
 in {
   _7zz = newer "_7zz";
 
+  goForCli = goTools.go;
+  buildGoCli = goTools.buildGoModule;
+  inherit
+    (goTools)
+    age
+    chezmoi
+    d2
+    dasel
+    delve
+    direnv
+    docker_29
+    docker-buildx
+    docker-compose
+    doggo
+    duf
+    fzf
+    gh
+    gitleaks
+    glow
+    go-task
+    gopls
+    govulncheck
+    gron
+    gum
+    kubectl
+    lazygit
+    overmind
+    shfmt
+    sops
+    yq-go
+    ;
+
   # Backport the x/net update from rclone/rclone@ef60470c51, excluding the
   # unrelated NFS checksums that differ on the 1.76.1 release branch.
-  rclone = ((newer "rclone").override {inherit (stable) buildGoModule;}).overrideAttrs (old:
+  rclone = ((newer "rclone").override {inherit (goTools) buildGoModule;}).overrideAttrs (old:
     stable.lib.optionalAttrs (old.version == "1.76.1") {
       patches = (old.patches or []) ++ [./rclone-1.76.1-x-net.patch];
       vendorHash = "sha256-2JeBOxj/bYwuNghGmvAniozX0Ci15fpjYLeQG5tKEjQ=";
     });
-
-  # Match the Go 1.27.5 security update in nixpkgs before channel promotion.
-  # Changing the compiler used by buildGoModule also refreshes embedded stdlibs.
-  go_1_27 =
-    if versionAtLeast stable.go_1_27.version "1.27.5"
-    then stable.go_1_27
-    else
-      stable.go_1_27.overrideAttrs {
-        version = "1.27.5";
-        src = stable.fetchurl {
-          url = "https://go.dev/dl/go1.27.5.src.tar.gz";
-          hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
-        };
-      };
 
   # Neovim 0.13 renamed its Linux desktop entry. Home Manager needs the
   # wrapper from the same channel to find the file during the build.
@@ -63,7 +98,7 @@ in {
       });
 
   # Keep Miller beyond the prepipe and regtest advisory ranges.
-  miller = (mlr.override {inherit (stable) buildGoModule;}).overrideAttrs (_:
+  miller = (mlr.override {inherit (goTools) buildGoModule;}).overrideAttrs (_:
     stable.lib.optionalAttrs (stable.lib.versionOlder mlr.version "6.25.0") {
       version = "6.25.0";
       src = stable.fetchFromGitHub {

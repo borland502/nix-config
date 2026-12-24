@@ -86,6 +86,7 @@
     in
       (import ./nix/cli-security.nix {
         stable = prev;
+        stock = nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system};
         inherit unstable;
       })
       // {
@@ -265,7 +266,7 @@
           go-gui = pkgs.mkShell {
             packages = with pkgs;
               [
-                go
+                goForCli
                 gopls
                 govulncheck
                 delve
