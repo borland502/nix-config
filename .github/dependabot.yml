@@ -1,0 +1,22 @@
+---
+# Merge these by hand: a flake update can build and still change host behavior,
+# and new action versions run code in CI.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # Overlaps update-flake.yml until the first Dependabot flake PR is proven;
+  # then remove that workflow. Security updates do not cover Nix.
+  - package-ecosystem: nix
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      flake-inputs:
+        patterns: ["*"]
