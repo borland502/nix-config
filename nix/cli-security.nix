@@ -13,7 +13,14 @@
   mlr = newer "miller";
 in {
   _7zz = newer "_7zz";
-  rclone = (newer "rclone").override {inherit (stable) buildGoModule;};
+
+  # Backport the x/net update from rclone/rclone@ef60470c51, excluding the
+  # unrelated NFS checksums that differ on the 1.76.1 release branch.
+  rclone = ((newer "rclone").override {inherit (stable) buildGoModule;}).overrideAttrs (old:
+    stable.lib.optionalAttrs (old.version == "1.76.1") {
+      patches = (old.patches or []) ++ [./rclone-1.76.1-x-net.patch];
+      vendorHash = "sha256-2JeBOxj/bYwuNghGmvAniozX0Ci15fpjYLeQG5tKEjQ=";
+    });
 
   # Match the Go 1.27.5 security update in nixpkgs before channel promotion.
   # Changing the compiler used by buildGoModule also refreshes embedded stdlibs.
