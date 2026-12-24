@@ -19,6 +19,32 @@ If only the summary is available, credit it and say what remains uncertain.
 When two sources disagree, check their dates, versions, and scope. Flag any
 remaining conflict that could change the reader's decision.
 
+## Verify the citation and the claim
+
+1. **Check the destination.** Follow the link to the actual document. A
+   search page or a publisher's home page can hide a missing source. A sign-in
+   prompt leaves the content unverified. Check access before declaring a
+   link broken.
+2. **Match the work.** Compare the title, authors, date, and edition with
+   the citation. A Digital Object Identifier (DOI) can resolve to a different
+   paper. For a book, use the International Standard Book Number (ISBN) to
+   check the edition and locate the relevant page in that edition.
+3. **Read the passage.** Find the sentence, table, or code that supports
+   the claim. Check units, exceptions, and surrounding context. If the
+   evidence covers only part of a sentence, split it and narrow the claim
+   or flag the unsupported part. Never invent a locator. Flag a supplied
+   citation that needs correction and explain the mismatch.
+4. **Trace agreement.** Two summaries of the same report count as one
+   observation. Name the people or records behind a judgment. A request for
+   a change doesn't establish approval. If the original is inaccessible,
+   make the indirect attribution clear.
+
+For example, the [study of writing across genres](https://aclanthology.org/2026.findings-emnlp.1375/)
+compared eight genres. Its abstract supports that description of the study.
+It offers no basis for attributing an individual review comment to a
+particular writer or tool. The same link can be valid for one claim and
+irrelevant to the next.
+
 ## Put the source where the reader needs it
 
 Link descriptive words beside the claim. For several related sources, use a
@@ -46,11 +72,17 @@ establishes the cause of the difference or a safe production timeout.
 
 ## Where the tone guidance comes from
 
-- [Wikipedia's field guide](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)
-  illustrates how vague appeals to authority can exaggerate agreement.
-  Its examples come from encyclopedia editing.
+- Wikipedia's [Signs of AI writing](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing)
+  is a field guide for encyclopedia editors. Its discussions of
+  [attribution](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing#Vague_attributions_and_overgeneralization_of_opinions)
+  and [citations](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing#Citations)
+  show how to spot exaggerated agreement and mismatched references.
+  The [examples of superficial analysis](https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing#Superficial_analyses)
+  informed the [revision examples](style.md#check-what-the-wording-implies).
 - [El Attar and colleagues](https://arxiv.org/abs/2606.04177) found that many
-  language patterns varied with the subject and model in their study.
+  language patterns varied with the subject and model in their study of
+  English text. Sections 6 and 7 describe the limits of those results.
+  For editing, check how a word functions in its sentence before replacing it.
 - [Rallapalli and colleagues](https://aclanthology.org/2026.findings-emnlp.1375/)
   found that genre had a stronger influence on style than authorship in their
   study. A runbook and a review reply can sound different for good reasons.

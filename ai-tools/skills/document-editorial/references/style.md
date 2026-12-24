@@ -21,6 +21,35 @@ claim or a closing sentence that repeats the heading. Keep repetition when
 it helps someone compare steps or spot a warning. Avoid inventing personal
 experience or agreement to make the text sound conversational.
 
+## Check what the wording implies
+
+Read the sentence once for the observation and again for any conclusion it
+asks the reader to accept. Pay attention to the words after a comma. A
+sentence can start with a test result and end with a claim about reliability
+that the test never measured.
+
+| Draft | Evidence available | Revision |
+| --- | --- | --- |
+| Reviewers agree the new limit is safe. | One reviewer requested a boundary test. | One reviewer asked for a test at the new limit. |
+| The patch eliminated timeouts. | The log covers one hour after deployment. | The log shows no timeouts in the first hour after deployment. |
+| The importer handled 100 files, proving it scales. | One batch completed. | The importer processed a batch of 100 files. |
+
+If the draft offers a plausible explanation, keep it as a hypothesis and say
+what would distinguish it from other explanations. Leave an unanswered
+question open when the evidence runs out.
+
+## Match the destination
+
+Compare the draft with a good example of the same kind of document. For a
+timeout, a ticket needs the symptom and conditions. A runbook needs the
+recovery steps and a way to tell whether they worked. Preserve repeated
+command names, units, and warnings where readers may enter halfway through.
+
+Cut greetings to the requester, offers to keep editing, and claims that the
+draft follows a style guide from finished reference material. Keep a greeting
+in correspondence when the writer wants one. Avoid word bans and automatic
+punctuation replacements. A useful edit fixes a problem for this reader.
+
 ## Sentence and paragraph choices
 
 - Give each paragraph one main purpose. Lead with the point when it helps the

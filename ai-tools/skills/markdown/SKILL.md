@@ -51,6 +51,19 @@ Keep source links near the claims they support; preserve provided destinations.
 - Use inline code for identifiers and commands. Preserve copyable code and
   URLs exactly; avoid typographic quote substitution in executable examples.
 
+## Check references in the rendered document
+
+Follow a citation from its sentence to the passage it names. Use the
+[source guide](../document-editorial/references/sources.md) when the title,
+version, or claim doesn't match. Check that renamed headings still have
+working anchors and each footnote points to the intended note. Look for
+unresolved markers, unused definitions, and duplicate labels that send
+readers to the wrong source. Preserve supplied targets and flag conflicts.
+
+Keep intentional placeholders in templates and command examples. In finished
+prose, resolve draft instructions, temporary links, and citation placeholders
+from verified material or flag the missing information to the writer.
+
 ## Check before delivery
 
 Review heading order, list nesting, fence closure, link destinations, reference

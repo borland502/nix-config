@@ -19,10 +19,11 @@ publishing or deployment permission. Existing authorization still applies.
 
 ## Review the prose
 
-Match the writer's voice to the reader. Writing examples guide tone only. Take facts
-from the draft and verified [sources](references/sources.md). Keep a narrow
-edit local. For a whole document, check purpose, heading order, prerequisites
-and whether a reader can follow the procedure.
+Match the writer's voice to the reader. Writing examples guide tone only.
+Use the draft and [check the sources](references/sources.md) for disputed
+claims, broad attributions, or citations. Separate observations from causes.
+Keep a narrow edit local. For a whole document, check purpose, heading order,
+prerequisites, and whether a reader can follow the procedure.
 
 Check grammar and usage: agreement, punctuation, tense, ambiguous pronouns,
 parallel lists, and terms used consistently. Then improve clarity and flow:
