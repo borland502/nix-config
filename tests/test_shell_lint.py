@@ -62,6 +62,23 @@ _spec.loader.exec_module(lint_shell)
 
 
 class AllowlistTests(unittest.TestCase):
+    def test_batching_preserves_syntax_and_format_exemptions(self):
+        scripts = {
+            'a': 'sh', 'b with spaces': 'dash', 'c': 'bash', 'd': 'ksh',
+            'e': 'zsh', 'f': 'zsh', 'ai-tools/hook': 'zsh',
+        }
+        commands = list(lint_shell.lint_commands(scripts, True))
+        self.assertIn(['shellcheck', '-x', '--shell', 'sh', '--', 'a', 'b with spaces'], commands)
+        self.assertIn(['shellcheck', '-x', '--shell', 'bash', '--', 'c'], commands)
+        self.assertIn(['shellcheck', '-x', '--shell', 'ksh', '--', 'd'], commands)
+        for name in ('e', 'f', 'ai-tools/hook'):
+            self.assertIn(['zsh', '-f', '-n', '--', name], commands)
+        formats = [cmd for cmd in commands if cmd[0] == 'shfmt']
+        self.assertEqual(len(formats), 2)
+        self.assertIn(['shfmt', '-d', '-i', '0', '-ln', 'zsh', '--', 'e', 'f'], formats)
+        self.assertIn(['shfmt', '-d', '-i', '0', '--', 'a', 'b with spaces', 'c'], formats)
+        self.assertFalse(any(c[0] == 'shfmt' for c in lint_shell.lint_commands(scripts, False)))
+
     def test_load_allowlist_ignores_comments_and_blanks(self):
         with tempfile.TemporaryDirectory() as tmp:
             (Path(tmp) / 'scripts').mkdir()

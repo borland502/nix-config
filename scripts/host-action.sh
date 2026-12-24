@@ -53,7 +53,13 @@ build | dry-build)
 			run_build run_wsl nixos-rebuild build --flake "$system_flake"
 		fi
 		;;
-	standalone) run_build run_wsl nix run "$home_app" -- build --flake "$home_flake" ;;
+	standalone)
+		if [ "$action" = dry-build ]; then
+			run_wsl nix build --dry-run --no-link "${home_flake%#*}#homeConfigurations.${home_flake##*#}.activationPackage"
+		else
+			run_build run_wsl nix run "$home_app" -- build --flake "$home_flake"
+		fi
+		;;
 	esac
 	;;
 switch | switch-update-brew | home-switch | upgrade)
