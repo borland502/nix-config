@@ -12,7 +12,8 @@ fi
 printf '%s\n' 'pre-commit: running task lint:nix in the pinned validation shell'
 # Avoid inheriting a stale temporary directory from an outer Nix shell.
 unset TMPDIR
-nix develop .#validation --command task lint:nix
-
-printf '%s\n' 'pre-commit: scanning staged changes for secrets with gitleaks'
-nix develop .#validation --command gitleaks git --staged --redact --no-banner --verbose
+nix develop .#validation --command sh -eu -c '
+	task lint:nix
+	printf "%s\n" "pre-commit: scanning staged changes for secrets with gitleaks"
+	gitleaks git --staged --redact --no-banner --verbose
+'

@@ -84,6 +84,18 @@ class HostActions(unittest.TestCase):
             ("build", "darwin", "mac", "darwin-rebuild build --flake .#mac | "),
             (
                 "dry-build",
+                "standalone",
+                "linux",
+                "nix build --dry-run --no-link .#homeConfigurations.user@linux.activationPackage | ",
+            ),
+            (
+                "dry-build",
+                "standalone",
+                "wsl",
+                "nix build --dry-run --no-link path:/src#homeConfigurations.user@wsl.activationPackage | experimental-features = nix-command flakes",
+            ),
+            (
+                "dry-build",
                 "nixos",
                 "wsl",
                 "nixos-rebuild dry-build --flake path:/src#wsl | experimental-features = nix-command flakes",

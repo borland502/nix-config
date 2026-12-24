@@ -594,6 +594,9 @@ task check:secret-hygiene
 task check:agent-tools   # offline Python and shell regression fixtures
 ```
 
+See [Task performance and diagnostics](docs/task-performance.md) for the
+activation order, lower-memory checks and ways to compare tool choices.
+
 Install the tracked pre-commit hooks once per clone:
 
 ```bash

@@ -32,20 +32,36 @@ assert_eq $rc 0
 age-keygen -o $tmp/key.txt 2>/dev/null
 pub=$(age-keygen -y $tmp/key.txt)
 mkdir -p $tmp/b/secrets $tmp/b/docs
-printf '%s\n' 'API_URL: https://leak-host-01.example.test/v1' 'note: harmless-value-xyz' >$tmp/plain.yaml
+printf '%s\n' 'API_URL: https://leak-host-01.example.test/v1' 'other_host: leak-host-01.example.test' 'test_host: 192.0.2.10' 'note: harmless-value-xyz' >$tmp/plain.yaml
 # An explicit config, so a user-level sops config cannot supply its own rules.
 printf '%s\n' 'creation_rules:' "  - age: $pub" >$tmp/sops-config.yaml
 sops --config $tmp/sops-config.yaml --encrypt --input-type yaml --output-type yaml $tmp/plain.yaml >$tmp/b/secrets/test.yaml
 print -r -- 'see leak-host-01.example.test for details' >$tmp/b/docs/readme.md
 print -r -- 'harmless-value-xyz is fine: its key is not a credential' >$tmp/b/docs/other.md
+print -r -- '192.0.2.100 must not match a shorter address' >>$tmp/b/docs/other.md
+export TEST_REAL_RG=$commands[rg] TEST_RG_LOG=$tmp/rg-calls
+cat >$tmp/shim/rg <<'SH'
+#!/bin/sh
+printf '%s\n' "$*" >>"$TEST_RG_LOG"
+[ -z "${TEST_RG_FAIL:-}" ] || exit 2
+exec "$TEST_REAL_RG" "$@"
+SH
+chmod +x $tmp/shim/rg
 check $tmp/b $tmp/key.txt
 assert_eq $rc 1
 assert_contains "$err" 'secrets/test.yaml (API_URL) appears in the clear'
+assert_contains "$err" 'secrets/test.yaml (other_host) appears in the clear'
+assert_not_contains "$(cat $TEST_RG_LOG)" 'leak-host-01.example.test'
 assert_contains "$err" 'docs/readme.md:1'
 assert_not_contains "$err" 'docs/other.md'
 assert_not_contains "$err" 'leak-host-01.example.test'
 
 rm $tmp/b/docs/readme.md
+: >$TEST_RG_LOG
 check $tmp/b $tmp/key.txt
 assert_eq $rc 0
+assert_eq "$(wc -l <$TEST_RG_LOG | tr -d ' ')" 1
+TEST_RG_FAIL=1 check $tmp/b $tmp/key.txt
+[[ $rc -ne 0 ]] || fail 'ripgrep errors should fail the check'
+assert_not_contains "$err" 'leak-host-01.example.test'
 print -r -- 'secret-hygiene: ok'

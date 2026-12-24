@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Lint repository shell sources by shebang, including extensionless chezmoi files."""
 import argparse
+from collections import defaultdict
+from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
 import subprocess
@@ -34,6 +36,22 @@ def bash_violations(scripts, allowlist):
     return sorted(name for name, shell in scripts.items() if shell == 'bash' and name not in allowlist)
 
 
+def lint_commands(scripts, check_format):
+    """Group identical flags. Zsh only reads one script per syntax check."""
+    batches = defaultdict(list)
+    for name, shell in scripts.items():
+        if shell == 'zsh':
+            yield ['zsh', '-f', '-n', '--', name]
+        else:
+            dialect = 'sh' if shell == 'dash' else shell
+            batches[('shellcheck', '-x', '--shell', dialect)].append(name)
+        if check_format and shell != 'ksh' and not name.startswith('ai-tools/'):
+            flags = ('-ln', 'zsh') if shell == 'zsh' else ()
+            batches[('shfmt', '-d', '-i', '0', *flags)].append(name)
+    for command, paths in batches.items():
+        yield [*command, '--', *paths]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', type=Path, default=Path(__file__).resolve().parents[1])
@@ -48,20 +66,15 @@ def main():
     for name in bash_violations(scripts, load_allowlist(args.root)):
         print(f'{name}: bash outside {ALLOWLIST}; write zsh (floor 5.9) instead', file=sys.stderr)
         failed = True
-    for name, shell in scripts.items():
-        if shell == 'zsh':
-            commands = [['zsh', '-f', '-n', name]]
-            if args.format and not name.startswith('ai-tools/'):
-                commands.append(['shfmt', '-d', '-i', '0', '-ln', 'zsh', name])
-        else:
-            dialect = 'sh' if shell == 'dash' else shell
-            commands = [['shellcheck', '-x', '--shell', dialect, name]]
-            # Preserve the established formatting exemption for imported skills;
-            # syntax and ShellCheck still cover their shell sources.
-            if args.format and shell != 'ksh' and not name.startswith('ai-tools/'):
-                commands.append(['shfmt', '-d', '-i', '0', name])
-        for command in commands:
-            failed |= subprocess.run(command, cwd=args.root, check=False).returncode != 0
+
+    def run(command):
+        return subprocess.run(command, cwd=args.root, capture_output=True, check=False)
+
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        for result in pool.map(run, lint_commands(scripts, args.format)):
+            sys.stdout.buffer.write(result.stdout)
+            sys.stderr.buffer.write(result.stderr)
+            failed |= result.returncode != 0
     print(f'Checked {len(scripts)} shell sources (zsh: syntax + shfmt; bash limited to {ALLOWLIST}).')
     return int(failed)
 

@@ -57,6 +57,9 @@ if [[ ! -f $key_file ]]; then
 	printf 'secret-hygiene: no age key at %s — skipping the SOPS value scan.\n' $key_file >&2
 else
 	export SOPS_AGE_KEY_FILE=$key_file
+	search_values=()
+	source_files=()
+	source_keys=()
 	while IFS= read -r sf; do
 		case $sf in
 		*.yaml | *.yml) plain=$(sops -d $sf 2>/dev/null | yq -r '.. | select(tag == "!!str") | (path | join(".")) + "\t" + .' 2>/dev/null || true) ;;
@@ -108,33 +111,47 @@ else
 			for needle in $needles; do
 				is_exempt_value $needle && continue
 
-				# --word-regexp, not a bare substring match. Without it a
-				# value that is a PREFIX of an unrelated one flags forever:
-				# quistis at 192.168.2.22 matched inside 192.168.2.223 in
-				# rclone-mount's alisaie comment, an unfixable failure short of
-				# renumbering a live host. Word boundaries still catch a real
-				# leak (the value followed by :port, /path, quote or EOL all
-				# break on a non-word char) while ignoring digits glued on the
-				# end. Applies to hostnames and tokens equally.
-				hits=$(rg --fixed-strings --word-regexp --line-number --no-messages \
-					--glob '!.git' \
-					--glob '!secrets/**' \
-					--glob '!hosts/*/secrets/**' \
-					--glob '!**/*.age' \
-					--glob '!result' \
-					--glob '!result-*' \
-					--glob '!scripts/check-secret-hygiene.sh' \
-					-- $needle . | cut -d: -f1,2 || true)
-
-				if [[ -n $hits ]]; then
-					# Report the location and which secret leaked — never the value.
-					printf 'secret-hygiene: %s (%s) appears in the clear:\n' $sf $keypath >&2
-					print -r -- $hits | sed 's/^/  /' >&2
-					fail=1
-				fi
+				search_values+=("$needle")
+				source_files+=("$sf")
+				source_keys+=("$keypath")
 			done
 		done <<<$plain
 	done < <(find secrets hosts -type f \( -name '*.yaml' -o -name '*.yml' -o -name '*.json' -o -name '*.toml' \) -path '*secrets*' 2>/dev/null)
+
+	# Walk the tree once, feeding unique patterns over a pipe. Preserve word
+	# boundaries so a short address cannot match a longer address by prefix.
+	if ((${#search_values})); then
+		search=(rg --no-config --fixed-strings --word-regexp --file -)
+		rc=0
+		candidates=$(print -rl -- "${(@u)search_values}" | "$search[@]" --files-with-matches --null \
+			--glob '!.git' --glob '!secrets/**' --glob '!hosts/*/secrets/**' \
+			--glob '!**/*.age' --glob '!result' --glob '!result-*' \
+			--glob '!scripts/check-secret-hygiene.sh' .) || rc=$?
+		if ((rc > 1)); then
+			print -ru2 -- 'secret-hygiene: repository search failed'
+			exit "$rc"
+		fi
+
+		# Only a dirty tree needs per-key attribution. Independent searches
+		# catch overlapping URL and hostname matches as well as duplicate keys.
+		if ((rc == 0)); then
+			fail=1
+			files=("${(@0)candidates}")
+			for ((i = 1; i <= ${#search_values}; i++)); do
+				rc=0
+				hits=$(print -r -- "$search_values[i]" | "$search[@]" --json -- $files |
+					jq -r 'select(.type == "match") | "  \(.data.path.text // .data.path.bytes):\(.data.line_number)"') || rc=$?
+				if ((rc > 1)); then
+					print -ru2 -- 'secret-hygiene: location search failed'
+					exit "$rc"
+				fi
+				if [[ -n $hits ]]; then
+					printf 'secret-hygiene: %s (%s) appears in the clear:\n' "$source_files[i]" "$source_keys[i]" >&2
+					print -ru2 -- "$hits"
+				fi
+			done
+		fi
+	fi
 fi
 
 if ((fail)); then
