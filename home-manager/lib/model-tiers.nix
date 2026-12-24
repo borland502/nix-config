@@ -19,7 +19,7 @@
       low = "luna";
     };
     floor = {
-      high = "gpt-6.1-sol";
+      high = "gpt-6.2-sol";
       mid = "gpt-6.1-terra";
       low = "gpt-6-luna";
     };

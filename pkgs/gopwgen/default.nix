@@ -31,7 +31,7 @@ in
       ];
     };
 
-    vendorHash = "sha256-OQbAhMtHkNYb0uWLMaTYide5im3tKIH6DnxqDvvH7+A=";
+    vendorHash = "sha256-pVbDwhiltwZEG8Qq5OqByCKYr7Eqra7kgegXk7GteP0=";
 
     ldflags = [
       "-s"

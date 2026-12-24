@@ -12,9 +12,8 @@
 
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-26.11";
-    # Tracks fast-moving upstream releases for the overlay below (Electron
-    # apps + Nix-managed browsers, which nixos-26.11 lags on for
-    # Chromium/security fixes). The agent CLIs (claude-code, github-copilot-cli)
+    # Tracks fast-moving upstream releases for desktop apps and selected
+    # CLI security updates. The agent CLIs (claude-code, github-copilot-cli)
     # are deliberately NOT here — they install off nixpkgs via
     # ~/.local/bin/update-agent-clis, each using its vendor's native
     # self-updating installer into ~/.local. Even nixpkgs-unstable lags the
@@ -84,20 +83,26 @@
         system = prev.stdenv.hostPlatform.system;
         config.allowUnfree = true;
       };
-    in {
-      # Electron apps (see comment above)
-      inherit (unstable) vscode slack discord obsidian;
-      # Browsers under Nix control (see comment above). vivaldi is only used on
-      # Linux; the inherit stays lazy on darwin where nothing references it.
-      inherit (unstable) google-chrome firefox;
-      # vivaldi needs proprietaryCodecs=true so it ships a working libffmpeg.so
-      # (symlinked from vivaldi-ffmpeg-codecs). Without it, the bundled free
-      # codec triggers Vivaldi's "fix this for the next restart" auto-download,
-      # which then fails to load and crashes vivaldi on launch with
-      # "libffmpeg.so: cannot open shared object file" — so apps handing off a
-      # URL (e.g. Slack sign-in via the KDE OpenURI portal) open nothing.
-      vivaldi = unstable.vivaldi.override {proprietaryCodecs = true;};
-    };
+    in
+      (import ./nix/cli-security.nix {
+        stable = prev;
+        stock = nixpkgs.legacyPackages.${prev.stdenv.hostPlatform.system};
+        inherit unstable;
+      })
+      // {
+        # Electron apps (see comment above)
+        inherit (unstable) vscode slack discord obsidian;
+        # Browsers under Nix control (see comment above). vivaldi is only used on
+        # Linux; the inherit stays lazy on darwin where nothing references it.
+        inherit (unstable) google-chrome firefox;
+        # vivaldi needs proprietaryCodecs=true so it ships a working libffmpeg.so
+        # (symlinked from vivaldi-ffmpeg-codecs). Without it, the bundled free
+        # codec triggers Vivaldi's "fix this for the next restart" auto-download,
+        # which then fails to load and crashes vivaldi on launch with
+        # "libffmpeg.so: cannot open shared object file" — so apps handing off a
+        # URL (e.g. Slack sign-in via the KDE OpenURI portal) open nothing.
+        vivaldi = unstable.vivaldi.override {proprietaryCodecs = true;};
+      };
     # Tools built from this repo (see pkgs/). Exposed through an overlay so any
     # home-manager or NixOS module can list them in `packages` like any other
     # package, without threading `self` through extraSpecialArgs.
@@ -245,7 +250,10 @@
     in
       {
         default = repoDevShellFor pkgs;
-        validation = import ./nix/validation-shell.nix {inherit pkgs;};
+        cli-audit = import ./nix/cli-audit-shell.nix {inherit pkgs;};
+        # Keep hook and CI tooling reproducible independently of host compiler
+        # overrides. The CLI audit above still scans the overlaid host packages.
+        validation = import ./nix/validation-shell.nix {pkgs = nixpkgs.legacyPackages.${system};};
       }
       // (import ./nix/package-dev-shells.nix {inherit pkgs;})
       // (
@@ -258,7 +266,7 @@
           go-gui = pkgs.mkShell {
             packages = with pkgs;
               [
-                go
+                goForCli
                 gopls
                 govulncheck
                 delve
