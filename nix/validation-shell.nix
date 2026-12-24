@@ -29,6 +29,7 @@ pkgs.mkShell {
     taplo
     yamllint
     yq-go
+    zizmor
     zsh
     zstd
   ];

@@ -20,6 +20,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@c5a866b6ab867e88becbed4467b93592bce69f8a # v21
@@ -31,7 +33,7 @@ jobs:
         run: nix flake check --print-build-logs
 
       - name: Validate formatting, lint, homes and helper tests
-        run: nix develop .#validation --command task fmt:check lint:nix check:homes check:agent-tools
+        run: nix develop .#validation --command task fmt:check lint:nix lint:actions check:homes check:agent-tools
 
   linux-and-wsl-builds:
     name: ${{ matrix.name }}
@@ -53,6 +55,8 @@ jobs:
     steps:
       - name: Check out repository
         uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
 
       - name: Install Nix
         uses: DeterminateSystems/nix-installer-action@c5a866b6ab867e88becbed4467b93592bce69f8a # v21

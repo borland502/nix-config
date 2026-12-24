@@ -603,6 +603,13 @@ task hooks:install
 The hooks enforce formatting, generated-instruction consistency, instruction
 size, model-agnostic skill metadata, and public-repository secret hygiene.
 
+### Host package diff
+
+The `Nix Diff` workflow comments on pull requests that change Nix files with the
+packages that differ on the `linux`, `wsl` and `darwin` hosts. It compares
+derivations without building them, so it does not show that a host builds. It is
+not a required check.
+
 ### Darwin CI result
 
 The `Darwin Build` check in `Nix Validation` reads the `Darwin worker`
