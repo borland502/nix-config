@@ -252,6 +252,33 @@ task lint:secrets
 The secret-hygiene check rejects plaintext internal endpoints, credentials,
 and unencrypted work-repository files before commit.
 
+### Age warnings during activation
+
+An [age post-quantum warning](https://age-encryption.org/pq-warning) means
+that an operation uses a legacy identity. A successful switch can finish
+with this warning. Investigate any separate decryption or activation error.
+Fresh installs can provision either native key type with
+`zsh -f scripts/provision-secrets.sh`. The script preserves existing keys.
+
+1. Keep an offline copy of the old identity for historical backups. Verify
+   that age, SOPS, sops-nix, chezmoi and backup tooling on every host can
+   use the new key type before changing recipients.
+2. With age 1.4 or later, generate a separate identity using
+   `age-keygen -o ~/.config/sops/age/keys-pq.txt`. Back it up securely.
+   Verify the public recipient begins with `age1pq1`. Never commit a
+   private key or append a second key to the active identity file.
+3. Stage the new identity on each host. Update the public recipients in
+   `.sops.yaml` and follow the [SOPS key management guide](https://getsops.io/docs/usage/key-management/)
+   to update recipients and rotate data keys for every encrypted document.
+   Re-encrypt the age-managed chezmoi files for the new recipient, keeping
+   plaintext out of Git and logs.
+4. Verify decryption with the new identity alone before switching the active
+   `keys.txt` on each host. Check the generated chezmoi recipient, run
+   `task check:secret-hygiene`, then verify activation and a backup restore.
+   Keep the old identity offline for older generations.
+5. Rotate long-lived credentials present in previously published ciphertext.
+   Changing the current files cannot protect copies in Git history.
+
 ## Operational helpers
 
 Chezmoi deploys helpers to `~/.local/bin`. Detailed usage lives in
