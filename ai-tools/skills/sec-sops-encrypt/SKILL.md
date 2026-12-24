@@ -1,252 +1,74 @@
 ---
 name: sec-sops-encrypt
-description: Add, update, or manage encrypted secrets in SOPS files. Covers age key provisioning, secret encryption, and common pitfalls.
+description: Use when provisioning an age identity, editing a SOPS-encrypted secret, wiring it into Home Manager or diagnosing decryption and recipient warnings.
 ---
 
-# SOPS Secret Encryption & Management
+# Manage SOPS secrets with age
 
-Use this skill to manage encrypted secrets in this repository using SOPS + age.
+Keep private keys, decrypted contents and internal endpoints out of source,
+command arguments, diffs and logs. For standalone age-encrypted dotfiles,
+follow the ops-chezmoi skill. Run project commands in the approved direnv
+environment.
 
-## Quick Reference
+## Provision an identity
 
-**First time setup:**
-```bash
-bash scripts/provision-secrets.sh    # Provision age private key
-task switch                          # Materialize decrypted secrets to ~/.config/
-```
+Check for `~/.config/sops/age/keys.txt` without displaying it. On a fresh
+host run `zsh -f scripts/provision-secrets.sh` in a private terminal. The
+hidden prompt accepts one native age identity and validates it with
+`age-keygen -y`. The script preserves an existing file and creates a new
+one with mode 600.
 
-**Add/update a secret:**
-```bash
-export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-sops secrets/ops-agent.yaml         # Opens editor; add/edit keys
-# Then declare the secret in home-manager/modules/sops.nix and run 'task switch'
-```
+A post-quantum warning during `task switch` signals use of a legacy key.
+Read the age migration section in the nix-config README before changing
+recipients. Keep the old identity offline for recovery. Verify a new key
+separately with SOPS, sops-nix, chezmoi and backup restores on each host.
+The active configuration expects a single identity.
 
----
+## Edit a secret
 
-## Workflow: Add a New Secret
+1. Confirm the target file is covered by the appropriate creation rule in
+   `.sops.yaml`. Use the SOPS editor in a private terminal. Set `EDITOR`
+   first if necessary.
 
-### 1. Provision Age Key (One-Time Per Machine)
-
-If `~/.config/sops/age/keys.txt` doesn't exist:
-
-```bash
-bash scripts/provision-secrets.sh
-```
-
-Follow the interactive prompts to paste your age private key.
-- Key format: `AGE-SECRET-KEY-1...`
-- Stored at: `~/.config/sops/age/keys.txt` (mode 600)
-
-### 2. Encrypt the Secret into SOPS File
-
-```bash
-export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-sops secrets/ops-agent.yaml
-```
-
-This opens an editor. Add a new key-value pair:
-
-```yaml
-ops_agent:
-  jira_base_url: https://jira.example.com
-  jira_token: your-secret-token-here
-```
-
-Save and close the editor. SOPS encrypts the file automatically.
-
-**Verify encryption:**
-```bash
-head -5 secrets/ops-agent.yaml | grep -i "ecs_auth\|version"
-# Should show encrypted header, not plaintext
-```
-
-### 3. Declare Secret in Home Manager Config
-
-Edit `home-manager/modules/sops.nix` and add:
-
-```nix
-secrets."ops_agent/jira_token" = {
-  sopsFile = ../../secrets/ops-agent.yaml;
-  path = "${config.home.homeDirectory}/.config/ops-agent/jira-token";
-};
-```
-
-**Key points:**
-- `sopsFile` path must be relative to the nix file location
-- `path` is where the decrypted secret is materialized
-- Secret key path uses `/` separator (e.g., `ops_agent/jira_token`)
-
-### 4. Update Code to Read from Secret Path
-
-In your script (e.g., `ops-agent`):
-
-```python
-def _jira_token() -> str:
-    primary = Path.home() / ".config" / "ops-agent" / "jira-token"
-    fallback = Path.home() / ".config" / "jira" / "token"
-    if primary.exists():
-        return primary.read_text().strip()
-    return fallback.read_text().strip()  # migration fallback
-```
-
-### 5. Apply Changes
-
-```bash
-task switch
-# Or: home-manager switch
-```
-
-The decrypted secret is now available at `~/.config/ops-agent/jira-token`.
-
----
-
-## Lessons Learned from This Session
-
-### Pitfall 1: Age Key Not Provisioned Before Declaring Secrets
-
-**Error:**
-```
-the key 'ops_agent/jira_token' cannot be found in /nix/store/.../ops-agent.yaml
-```
-
-**Cause:** SOPS secret declared in `sops.nix` but the key doesn't exist in the encrypted SOPS file.
-
-**Prevention:**
-- Always provision age key first: `bash scripts/provision-secrets.sh`
-- Add secret to encrypted file: `sops secrets/ops-agent.yaml`
-- Only then declare it in `sops.nix`
-- Run in order: provision → sops edit → declare → switch
-
-### Pitfall 2: SOPS_AGE_KEY_FILE Not Set
-
-**Error:**
-```
-identity did not match any of the recipients
-```
-
-**Cause:** SOPS couldn't find the age private key.
-
-**Prevention:**
-```bash
-export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-# Verify it exists:
-ls -la ~/.config/sops/age/keys.txt
-```
-
-Set in script header or provision-secrets.sh flow.
-
-### Pitfall 3: Uncommitted Changes Block Nix Build
-
-**Error:**
-```
-warning: Git tree has uncommitted changes
-```
-
-**Prevention:**
-```bash
-git add secrets/ops-agent.yaml home-manager/modules/sops.nix .github/...
-git commit -m "Add ops_agent jira_token secret"
-```
-
-SOPS file changes must be staged and committed.
-
-### Pitfall 4: Secret Path Mismatch
-
-**Scenario:** Secret declared in `sops.nix` with path `~/.config/ops-agent/jira-token`, but code tries to read from `~/.config/jira/token`.
-
-**Prevention:**
-- Define path in `sops.nix` clearly
-- Reference exact same path in code
-- Use environment-agnostic paths (no hardcoded usernames)
-
-### Pitfall 5: Long-Running SOPS Operations in Shared Terminal
-
-**Symptom:** SOPS command times out or hangs when run in a shared shell with other active processes.
-
-**Prevention:**
-```bash
-# Use isolated shell for sensitive SOPS operations
-/bin/zsh -f -c 'export SOPS_AGE_KEY_FILE=...; sops ...'
-```
-
----
-
-## Reference: SOPS File Structure
-
-**Encrypted SOPS file** (`secrets/ops-agent.yaml`):
-```yaml
-ops_agent:
-    jira_base_url: ENC[AES256_GCM,data:...,type:str]
-    jira_token: ENC[AES256_GCM,data:...,type:str]
-sops:
-    kms: []
-    gcp_kms: []
-    azure_kv: []
-    hc_vault: []
-    age:
-        - recipient: age19vlys87e2zs36pv4aq2m026qrxxk4e0wh44gxr3y98shrpnamvsqm7mgpk
-          enc: |
-            -----BEGIN AGE ENCRYPTED FILE-----
-            ...
-```
-
-**Decrypted view** (only visible inside `sops` editor or after `home-manager switch`):
-```yaml
-ops_agent:
-  jira_base_url: https://jira.example.com
-  jira_token: my-secret-token
-```
-
----
-
-## Troubleshooting
-
-### SOPS editor won't open
-```bash
-export EDITOR=vim  # or nano, emacs
-sops secrets/ops-agent.yaml
-```
-
-### Can't decrypt file after provisioning key
-```bash
-# Verify age key is in recipients
-sops --show-master-keys secrets/ops-agent.yaml
-
-# Re-add key to recipients if needed
-sops --rotate secrets/ops-agent.yaml
-```
-
-### Secret not appearing in ~/.config after switch
-```bash
-# Verify sops.nix declaration syntax
-nix flake check path:.
-
-# Check activation script output
-home-manager switch --show-trace
-
-# Manually verify decryption
-export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
-sops -d secrets/ops-agent.yaml
-```
-
----
-
-## Next Steps After This Session
-
-1. ✅ Age key provisioned (`~/.config/sops/age/keys.txt`)
-2. ✅ `secrets/ops-agent.yaml` encrypted with `ops_agent.jira_base_url`
-3. ⏭️  **Add** `ops_agent.jira_token` to encrypted file:
-   ```bash
+   ```sh
    export SOPS_AGE_KEY_FILE="$HOME/.config/sops/age/keys.txt"
    sops secrets/ops-agent.yaml
-   # Add: ops_agent.jira_token: <your-token>
    ```
-4. ⏭️  Uncomment in `home-manager/modules/sops.nix`:
+
+2. Add the value under its intended key in the editor and save. Check
+   decryption without printing the document.
+
+   ```sh
+   sops decrypt secrets/ops-agent.yaml >/dev/null
+   ```
+
+3. Declare the key in `home-manager/modules/sops.nix`. Resolve the file
+   relative to the module and use slashes for nested key names.
+
    ```nix
    secrets."ops_agent/jira_token" = {
      sopsFile = ../../secrets/ops-agent.yaml;
      path = "${config.home.homeDirectory}/.config/ops-agent/jira-token";
    };
    ```
-5. ⏭️  Run `task switch` to materialize both secrets.
+
+4. Have the consumer read the exact materialized path. Check the encrypted
+   change and stage new encrypted files so Git-backed flakes include them.
+   Run `task check:secret-hygiene` and the relevant configuration checks.
+5. When activation is requested, use `task switch` following the platform
+   instructions. On macOS run activation in Apple Terminal. Verify that
+   the intended consumer can read the file without logging its contents.
+
+## Diagnose failures
+
+- A missing key during evaluation usually means the SOPS document and
+  module use different nested paths. Check both before switching again.
+- If no identity matches, check the selected identity file, its permissions,
+  the recipient list and tool versions. An unrelated new identity cannot
+  recover an existing document. Restore access to the intended key first.
+- For an authorized recipient change, review the rules in `.sops.yaml`
+  and use `sops updatekeys`. Rotate the document data key separately after
+  removing a recipient. See the [SOPS key management guide](https://getsops.io/docs/usage/key-management/).
+- If decryption succeeds but the file is missing after activation, check
+  the configured destination and the activation result. Inspect diagnostics
+  in an isolated terminal and keep sensitive output private.
