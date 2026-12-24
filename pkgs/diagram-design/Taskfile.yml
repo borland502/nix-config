@@ -1,0 +1,12 @@
+# yaml-language-server: $schema=https://taskfile.dev/schema.json
+version: '3'
+
+tasks:
+  check:
+    desc: Build the local diagram tools and run the offline import and export tests
+    cmds:
+      - nix build --no-link ../..#diagram-design
+  doctor:
+    desc: Show the pinned reference library and local browser availability
+    cmds:
+      - nix run ../..#diagram-design -- doctor
