@@ -5,11 +5,13 @@
   unstable,
 }: let
   inherit (stable.lib) versionAtLeast;
-  newer = name:
+  sourceFor = name:
     if versionAtLeast stable.${name}.version unstable.${name}.version
-    then stable.${name}
-    else unstable.${name};
-  editor = newer "neovim-unwrapped";
+    then stable
+    else unstable;
+  newer = name: (sourceFor name).${name};
+  editorPkgs = sourceFor "neovim-unwrapped";
+  editor = editorPkgs.neovim-unwrapped;
   mlr = newer "miller";
 in {
   _7zz = newer "_7zz";
@@ -35,6 +37,10 @@ in {
           hash = "sha256-cri6xmlmaxpycG8HA7q/iTbzFhg6/UzcR5rbKlmzR3k=";
         };
       };
+
+  # Neovim 0.13 renamed its Linux desktop entry. Home Manager needs the
+  # wrapper from the same channel to find the file during the build.
+  inherit (editorPkgs) wrapNeovimUnstable;
 
   # neovim/neovim#43274 fixes CVE-2026-155329 on the 0.13 release line.
   neovim-unwrapped =
