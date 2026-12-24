@@ -24,6 +24,8 @@
     xdgStateHome
   ];
   vividTheme = import ./lib/vivid-theme.nix {inherit lib pkgs;};
+  cliThemes = import ./lib/cli-themes.nix {inherit lib;};
+  glamourStyle = "${xdgConfigHome}/glow/monokai-spectrumish.json";
   # Bake LS_COLORS at build time from the repo's monokai palette so ls/eza/tree
   # share the rest of the theme. Read at shell init via $(cat ...) — kernel
   # caches the /nix/store file so the cost is effectively zero.
@@ -270,23 +272,33 @@ in {
     configHome = xdgConfigHome;
     dataHome = xdgDataHome;
     stateHome = xdgStateHome;
+    configFile = {
+      "glow/monokai-spectrumish.json".text = builtins.toJSON cliThemes.glamour;
+      "lnav/configs/monokai-spectrumish/theme.json".text = builtins.toJSON cliThemes.lnav;
+      "tealdeer/config.toml".source = (pkgs.formats.toml {}).generate "tealdeer.toml" cliThemes.tealdeer;
+      "d2/monokai-spectrumish.d2".text = cliThemes.d2;
+    };
   };
 
   home = {
     # Ensure user-local binaries are found regardless of shell
     sessionPath = lib.mkBefore [xdgBinHome];
 
-    sessionVariables = {
-      GOBIN = xdgBinHome;
-      XDG_BIN_HOME = xdgBinHome;
-      XDG_CACHE_HOME = xdgCacheHome;
-      XDG_CONFIG_HOME = xdgConfigHome;
-      XDG_DATA_HOME = xdgDataHome;
-      XDG_LIB_HOME = xdgLibHome;
-      XDG_STATE_HOME = xdgStateHome;
-      COPILOT_CACHE_HOME = "${xdgCacheHome}/copilot/runtime";
-      LS_COLORS = "$(${pkgs.coreutils}/bin/cat ${lsColors})";
-    };
+    sessionVariables =
+      cliThemes.gum
+      // {
+        GLOW_STYLE = glamourStyle;
+        GUM_FORMAT_THEME = glamourStyle;
+        GOBIN = xdgBinHome;
+        XDG_BIN_HOME = xdgBinHome;
+        XDG_CACHE_HOME = xdgCacheHome;
+        XDG_CONFIG_HOME = xdgConfigHome;
+        XDG_DATA_HOME = xdgDataHome;
+        XDG_LIB_HOME = xdgLibHome;
+        XDG_STATE_HOME = xdgStateHome;
+        COPILOT_CACHE_HOME = "${xdgCacheHome}/copilot/runtime";
+        LS_COLORS = "$(${pkgs.coreutils}/bin/cat ${lsColors})";
+      };
 
     activation = {
       ensureXdgDirectories = lib.hm.dag.entryAfter ["writeBoundary"] ''
@@ -406,10 +418,12 @@ in {
         pull.rebase = false;
         # delta: syntax-highlighted diffs/pager. `delta` package added above.
         interactive.diffFilter = "delta --color-only";
-        delta = {
-          navigate = true; # n/N to move between diff hunks
-          line-numbers = true;
-        };
+        delta =
+          cliThemes.delta
+          // {
+            navigate = true; # n/N to move between diff hunks
+            line-numbers = true;
+          };
         merge.conflictStyle = "zdiff3";
         diff.colorMoved = "default";
         credential."https://github.com".helper = "!/usr/bin/env gh auth git-credential";

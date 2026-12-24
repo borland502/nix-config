@@ -519,6 +519,22 @@ The repository's [htmlpdf package](pkgs/htmlpdf) renders report PDFs and checks
 their layout. Its default report profile uses readable footer text. Agent
 document skills provide the corresponding authoring and verification workflow.
 
+### Terminal colors
+
+Home Manager reads Monokai Spectrumish from
+`chezmoi/dot_config/colors/monokai.toml`. Delta uses the palette for Git
+diffs, lnav for log levels, and tealdeer for examples. Glow and
+`gum format` share a Markdown style. The other Gum defaults use
+command-specific variables so scripts can override them with flags.
+
+For a D2 diagram that needs the same colors, prepend the generated fragment
+to a diagram without its own theme settings. Run from the diagram directory
+so relative paths resolve correctly.
+
+```sh
+cat ~/.config/d2/monokai-spectrumish.d2 diagram.d2 | d2 - diagram.svg
+```
+
 ### Shared editorial review
 
 The [document-editorial skill](ai-tools/skills/document-editorial/SKILL.md)
