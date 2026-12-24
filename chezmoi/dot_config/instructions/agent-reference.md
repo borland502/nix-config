@@ -232,6 +232,10 @@ the nix-config repo.
   `--context` returns an object with `threads`, `comments`, and `reviews`,
   including paginated replies, IDs, and timestamps. Filters apply to threads;
   PR-wide comments/reviews remain complete. Deps: `gh`, Python standard library.
+- **`ephemeral-audit [--mine | --author NAME] [--stage NAME] [--base REF] [--json | --slack]`**
+  — Read-only CloudFormation branch inventory sorted by commit author. Shows
+  owner evidence, ECS activity, stack and commit dates, PRs and whether the
+  current tip reached main. See `ops-ephemeral-audit` for scope and interpretation.
 - **`aws-stack-triage STACK [--region REGION] [--summary|--nested|--failures|--resources|--all]`**
   — Read-only CloudFormation status, nested resources, and failure events. It
   sources `kac ensure`; the default is summary + nested + failures, including
