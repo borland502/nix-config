@@ -19,6 +19,10 @@ What disk question are you answering?
 `-- Which packages changed between Nix closures? -> dix
 ```
 
+If the Nix tools are missing, start a temporary shell with
+`nix shell nixpkgs#nix-tree nixpkgs#dix` or run one directly with
+`nix shell nixpkgs#nix-tree --command nix-tree`.
+
 ## Bound the scan
 
 ```sh
