@@ -42,7 +42,6 @@
     # Version control
     git
     gh
-    gh-dash # TUI dashboard for GitHub PRs/issues
     lazygit # TUI for fast hunk-level staging, diff/log/branch navigation
     delta # syntax-highlighting pager for git diffs (wired as core.pager below)
     difftastic # difft: syntax-aware diffs; delta stays the git pager
@@ -56,8 +55,6 @@
     trippy # trip: traceroute and mtr replacement; -u runs it without root
     prettyping # readable ping; zsh.nix wraps `ping HOST` with it, and any flag
     # runs the real ping, because prettyping exits 0 even on failure
-    arp-scan # L2 sweep with an OUI vendor database — finds hosts that drop ICMP,
-    # which is most IoT gear and the main blind spot of a ping sweep
     avahi # mDNS/DNS-SD browsing (avahi-browse); how Google/LIFX/Hue/Nest
     # actually announce human-readable names on a home LAN
 
@@ -161,8 +158,6 @@
     deadnix
     nixd
     nix-output-monitor # Build progress via nom
-    nix-tree # Browse package dependency graphs
-    dix # Compare package closures and profile generations
 
     # Linters
     markdownlint-cli2

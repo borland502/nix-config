@@ -115,8 +115,8 @@ read that file on demand instead of asking the user.
   - `jq`/`yq`/`dasel` for structured data; `gron` to make unknown-shaped JSON
     greppable; `task` for repo workflows; `alejandra`/`statix`/`deadnix` for
     Nix.
-  - `lazygit` for interactive staging; `delta` is the configured git pager;
-    `gh-dash` for a PR/issue dashboard.
+  - Use `lazygit` for interactive staging. Git uses `delta` as its pager.
+    For a PR and issue dashboard, run `nix shell nixpkgs#gh-dash --command gh-dash`.
 - zsh traps: `status` is read-only and `path` is a special array tied to
   `PATH` — never use either as a variable name (use `rc`/`exit_code` and
   `p`/`dir` instead). For other shell failures (alias escaping, wrapped-capture
