@@ -472,8 +472,11 @@ Documentation queries go to the respective hosted service. Playwright MCP
 0.0.88 runs through the managed `playwright-mcp` launcher, uses the installed
 Google Chrome on macOS and Nix Chromium on Linux, and puts generated output
 under `~/.cache/codex/playwright-mcp`. Its isolated sessions don't reuse your
-normal browser profile. The existing Playwright CLI skill remains available
-for repeatable shell-based browser workflows.
+normal browser profile. The [Playwright CLI skill](ai-tools/skills/web-playwright-cli/SKILL.md)
+also supports optional Browser Use discovery in fresh local Chromium.
+Playwright verifies the resulting control hints in a separate session.
+See [local tool boundaries](docs/local-tool-boundaries.md) for offline
+testing and considerations for Mac-only analysis tools.
 
 [Skillgrade](https://github.com/mgechev/skillgrade) runs repeatable tasks to
 check how well agent skills work. The managed `skillgrade` launcher uses
