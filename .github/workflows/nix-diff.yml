@@ -41,6 +41,8 @@ jobs:
         uses: natsukium/nix-diff-action@98f606826342376a063160500a3ebf8664d933e9 # v1.2.1
         with:
           comment-strategy: update
+          # Otherwise a report stays up after a later push removes its changes.
+          skip-no-change: 'false'
           attributes: |
             - displayName: linux
               attribute: nixosConfigurations.linux.config.system.build.toplevel
