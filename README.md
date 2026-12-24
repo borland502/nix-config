@@ -519,6 +519,33 @@ The repository's [htmlpdf package](pkgs/htmlpdf) renders report PDFs and checks
 their layout. Its default report profile uses readable footer text. Agent
 document skills provide the corresponding authoring and verification workflow.
 
+### Diagram design
+
+Use the [diagram skill](ai-tools/skills/diagram-design/SKILL.md) to design
+or redraw an editable diagram. Its [command guide](ai-tools/skills/diagram-design/references/commands.md)
+covers Mermaid, PlantUML, draw.io, and Excalidraw input. The agent commands
+are `diagram-design`, `diagram-import`, `diagram-export`, `diagram-profile`,
+and `diagram-doctor`. The Nix package is available on demand.
+
+From this checkout, run the following commands for a local example.
+Choose unused output names in a scratch directory.
+
+```sh
+task diagram-design:check
+task diagram-design:doctor
+tool=$(nix build --no-link --print-out-paths .#diagram-design)/bin/diagram-design
+work=$(mktemp -d)
+"$tool" start architecture "$work/example.html" --theme monokai
+"$tool" export "$work/example.html" "$work/example.svg"
+```
+
+Open the HTML to inspect the example. Replace its sample content before use.
+SVG works without a browser. PNG uses Chrome or Chromium. Set
+`DIAGRAM_BROWSER` to its executable if needed. PDF export calls the
+installed `htmlpdf` converter. Use trusted HTML only.
+The package includes local examples and reference material. It starts no
+background service and installs no browser.
+
 ### Shared editorial review
 
 The [document-editorial skill](ai-tools/skills/document-editorial/SKILL.md)
@@ -743,6 +770,7 @@ Substantial sources and influences include:
 | [upstash/context7](https://github.com/upstash/context7) | Hosted library-documentation MCP integration. |
 | [awslabs/mcp](https://github.com/awslabs/mcp) | AWS Knowledge documentation MCP and the existing AWS API MCP tooling. |
 | [microsoft/playwright-mcp](https://github.com/microsoft/playwright-mcp) | Browser automation MCP with isolated browser sessions. |
+| [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | Pinned templates, references, importers, checks, and exporters. The Nix package includes the upstream MIT license. |
 | [The Elements of Style](https://www.gutenberg.org/ebooks/37134) | Public-domain composition and usage principles adapted for technical documents. |
 | [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style) | Inspiration for the document-scoped clarity and concision guidance. The local adaptation avoids loading the full book for each review. |
 | [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/) | Default technical-writing style for the shared editorial workflow. |

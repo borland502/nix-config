@@ -5,8 +5,16 @@ description: Use when creating PDF reports, briefs, notes, dashboards, tables or
 
 # HTMLPDF
 
-Use the installed `htmlpdf` for new report PDFs. Author content in HTML or
-Markdown; reuse its templates, fonts, pagination, bookmarks and checks.
+Use the installed `htmlpdf` for new PDFs, including standalone diagrams.
+Author content in HTML or Markdown. Reuse the converter's templates, fonts,
+pagination, bookmarks, and checks. If the command is missing, run the local
+package from this checkout with `nix run .#htmlpdf -- convert` and the same
+arguments. Report conversion failures without substituting another engine.
+
+For a diagram, use the [diagram skill](../diagram-design/SKILL.md) to design
+and check the editable HTML. Print it with `htmlpdf convert`. Confirm the
+heading stays readable on white paper and the smallest labels survive
+scaling. Use `--keep-diagram-direction` when the layout carries meaning.
 
 ```bash
 htmlpdf template report -o report.html

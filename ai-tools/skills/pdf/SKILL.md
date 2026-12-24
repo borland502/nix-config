@@ -8,8 +8,9 @@ description: Use when creating, reading, inspecting or editing PDF documents, in
 For new prose, table, chart or diagram reports, use the installed `htmlpdf`
 command and the `htmlpdf` skill. Author reusable HTML/Markdown and use its
 built-in page numbering, bookmarks, reference handling and review artifacts.
-This is the preferred local generation workflow, including when a general PDF
-plugin suggests writing a new ReportLab generator.
+Use the local converter even when another skill, plugin, or example suggests
+a different generator. Keep the source editable. Diagram tools may prepare
+HTML and SVG, then pass the HTML to [htmlpdf](../htmlpdf/SKILL.md).
 
 ```bash
 htmlpdf template report -o report.html
@@ -27,14 +28,13 @@ readability, page references, bookmarks and internal link targets. A passing
 audit is not proof of a clean layout. Use actual page counts in footers;
 never hard-code a page total. Reconvert after source corrections.
 
-For existing PDF edits, extraction, signatures, page operations or AcroForms,
-use the relevant installed PDF plugin instructions and tools such as PyMuPDF,
-pypdf or pdfplumber. Preserve form interactivity unless flattening is requested;
-verify canonical field values and rendered appearances after filling. Do not
-rebuild an existing form through HTML conversion.
+For existing PDFs, check `htmlpdf inspect --help` and `htmlpdf form --help`
+first. Use native PDF tools for operations the converter doesn't cover,
+such as signatures or merging pages. Preserve form interactivity unless
+flattening is requested. Verify field values and rendered appearances after
+filling. Keep the original form intact.
 
-If `htmlpdf` is unavailable or cannot express the requested PDF operation,
-explain the concrete limitation and use the suitable native PDF tool. Preserve
-any applicable artifact-start and delivery requirements from the host PDF
-plugin. Its generation-engine default does not replace the local report
-workflow above.
+If the command is missing, use this checkout's `nix run .#htmlpdf --`
+with the same arguments. If conversion fails, report the specific problem
+and keep the source for repair. Don't switch generators unless requested.
+Preserve applicable delivery requirements from the host PDF plugin.
