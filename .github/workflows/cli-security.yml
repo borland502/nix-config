@@ -22,7 +22,9 @@ jobs:
       - name: Summarize dependency matches
         run: |
           report="$HOME/.cache/cli-security/latest.log"
-          tail -n 1 "$report" >> "$GITHUB_STEP_SUMMARY"
-          echo '### Matching advisory IDs' >> "$GITHUB_STEP_SUMMARY"
-          awk '/^ID: +RUSTSEC-/ || /^Vulnerability #[0-9]+: GO-/ { print "-", $NF }' "$report" | sort -u >> "$GITHUB_STEP_SUMMARY"
+          {
+            tail -n 1 "$report"
+            echo '### Matching advisory IDs'
+            awk '/^ID: +RUSTSEC-/ || /^Vulnerability #[0-9]+: GO-/ { print "-", $NF }' "$report" | sort -u
+          } >> "$GITHUB_STEP_SUMMARY"
           cat "$report"
