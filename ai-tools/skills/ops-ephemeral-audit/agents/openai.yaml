@@ -1,0 +1,4 @@
+interface:
+  display_name: "Ephemeral Environment Audit"
+  short_description: "Check branch ownership, activity and merge targets"
+  default_prompt: "Use $ops-ephemeral-audit to list branch environments by author with their running services and merge evidence."

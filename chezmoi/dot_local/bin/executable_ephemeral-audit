@@ -1,0 +1,501 @@
+#!/usr/bin/env python3
+"""Read-only inventory of branch-based CloudFormation environments and ECS services."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
+from urllib.parse import urlencode
+
+
+class LookupFailure(Exception):
+    """A read failed. Do not treat an incomplete response as an empty inventory."""
+
+
+def read_json(*command):
+    try:
+        result = subprocess.run(
+            command, check=False, capture_output=True, text=True, timeout=90
+        )
+        if result.returncode:
+            # Never replay raw AWS output, HTTP responses or credential helper diagnostics.
+            code = re.search(
+                r"HTTP \d{3}|\(([A-Za-z]+Exception|AccessDenied)\)", result.stderr
+            )
+            raise LookupFailure(
+                code[0] if code else f"{command[0]} exited {result.returncode}"
+            )
+        return json.loads(result.stdout)
+    except (OSError, subprocess.TimeoutExpired, ValueError) as error:
+        raise LookupFailure(f"{command[0]}: {type(error).__name__}") from error
+
+
+def pages(endpoint):
+    return [
+        row
+        for page in read_json("gh", "api", endpoint, "--paginate", "--slurp")
+        for row in page
+    ]
+
+
+def activity(services):
+    if {s["serviceName"] for s in services} != {"web", "data"}:
+        return "unknown"
+    if any(s.get("status") != "ACTIVE" for s in services):
+        return "unknown"
+    if all(
+        s["desiredCount"] == s["runningCount"] == s["pendingCount"] == 0
+        for s in services
+    ):
+        return "stopped"
+    if all(
+        s["runningCount"] == s["desiredCount"] > 0 and s["pendingCount"] == 0
+        for s in services
+    ):
+        return "running"
+    return "partial"
+
+
+def merge_checks(stage, heads, pulls, bases, compare):
+    """Check the current SHA against each target, including stacked and squash PRs."""
+    tip = heads.get(stage)
+    targets = dict.fromkeys([*bases, *(pr["base"]["ref"] for pr in pulls)])
+    results = {}
+    for target in targets:
+        if target == stage:
+            continue
+        if not tip:
+            results[target] = "unknown"
+        elif any(
+            pr["merged_at"] and pr["head"]["sha"] == tip and pr["base"]["ref"] == target
+            for pr in pulls
+        ):
+            results[target] = "merged"
+        elif target not in heads:
+            results[target] = "unknown"
+        elif heads[target] == tip:
+            results[target] = "same-tip"
+        else:
+            status = compare(heads[target], tip)
+            results[target] = {
+                "behind": "contained",
+                "identical": "same-tip",
+                "ahead": "ahead",
+                "diverged": "diverged",
+            }.get(status, "unknown")
+    return results
+
+
+def main_merge_status(relation, pulls_checked):
+    """A completed PR can include a squashed or rebased tip absent from Git ancestry."""
+    if relation in {"merged", "contained", "same-tip"}:
+        return True
+    if pulls_checked and relation in {"ahead", "diverged"}:
+        return False
+    return None
+
+
+def candidates(stacks, project, default, selected, exclude):
+    shared = re.compile(
+        r"(?:main|master|prod(?:uction)?|impl\d*|dev\d*|qa\d*|test|staging|sandbox)"
+        r"|(?:localdev-|skipci).*",
+        re.IGNORECASE,
+    )
+    prefix = project + "-"
+    for stack in stacks:
+        name = stack["StackName"]
+        if stack.get("ParentId") or not name.startswith(prefix):
+            continue
+        if stack["StackStatus"] in ("DELETE_IN_PROGRESS", "DELETE_COMPLETE"):
+            continue
+        stage = name[len(prefix) :]
+        if (
+            not stage
+            or stage.startswith("-")
+            or stage == default
+            or shared.fullmatch(stage)
+        ):
+            continue
+        if stage not in exclude and (not selected or stage in selected):
+            yield stage, stack
+
+
+def containing_branches(tip, heads, folder="."):
+    """Discover other descendants in local Git, keeping only full SHAs in the live inventory."""
+    if not tip or not re.fullmatch(r"[0-9a-f]{40,64}", tip):
+        return []
+    try:
+        result = subprocess.run(
+            [
+                "git",
+                "-C",
+                folder,
+                "--no-lazy-fetch",
+                "for-each-ref",
+                "--contains",
+                tip,
+                "--format=%(objectname)",
+                "refs/heads",
+                "refs/remotes",
+            ],
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode:
+        return []
+    descendants = set(result.stdout.splitlines()) - {tip}
+    return sorted(name for name, sha in heads.items() if sha in descendants)
+
+
+def inspect_stage(item, repo, heads, bases, region):
+    stage, stack = item
+    errors = []
+
+    def lookup(label, fn, fallback=None):
+        try:
+            return fn()
+        except LookupFailure as exc:
+            if label == "ECS" and str(exc) == "(ClusterNotFoundException)":
+                return {"failures": ["ClusterNotFoundException"]}
+            errors.append(f"{label}: {exc}")
+            return fallback
+
+    api = f"repos/{repo}"
+    sha = heads.get(stage)
+    query = urlencode(
+        {"state": "all", "head": repo.split("/")[0] + ":" + stage, "per_page": 100}
+    )
+    pulls = lookup("pull requests", lambda: pages(f"{api}/pulls?{query}"))
+    pulls_checked = pulls is not None
+    pulls = [
+        p
+        for p in pulls or []
+        if p["head"]["ref"] == stage
+        and (p["head"].get("repo") or {}).get("full_name", "").casefold()
+        == repo.casefold()
+    ]
+    pulls.sort(key=lambda p: (p["state"] == "open", p["number"]), reverse=True)
+    current = next((p for p in pulls if p["head"]["sha"] == sha), None)
+    commit = {}
+    if sha:
+        commit = lookup(
+            "commit",
+            lambda: read_json(
+                "gh",
+                "api",
+                f"{api}/commits/{sha}",
+                "--jq",
+                "{author: {login: .author.login}, commit: {author: {name: .commit.author.name}, committer: {date: .commit.committer.date}}}",
+            ),
+            {},
+        )
+    login = (commit.get("author") or {}).get("login")
+    metadata = commit.get("commit", {})
+    author = metadata.get("author", {}).get("name") or login
+    tags = {t["Key"].casefold(): t["Value"] for t in (stack.get("Tags") or [])}
+    pr_author = (current.get("user") or {}).get("login") if current else None
+    prior_author = (
+        (pulls[0].get("user") or {}).get("login") if not sha and pulls else None
+    )
+    owner, source = next(
+        (
+            (value, source)
+            for value, source in [
+                (tags.get("owner"), "tag"),
+                (pr_author, "PR"),
+                (login or author, "commit"),
+                (prior_author, "prior PR"),
+            ]
+            if value
+        ),
+        (None, None),
+    )
+
+    contained = containing_branches(sha, heads)
+
+    def compare(base, head):
+        if any(heads[name] == base for name in contained):
+            return "behind"
+        url = f"{api}/compare/{base}...{head}?per_page=1"
+        result = lookup(
+            "comparison", lambda: read_json("gh", "api", url, "--jq", "{status}"), {}
+        )
+        return result.get("status")
+
+    checks = merge_checks(stage, heads, pulls, bases, compare)
+    for name in contained:
+        checks.setdefault(name, "contained")
+    cluster = stack["StackName"] + "-cluster"
+    ecs = lookup(
+        "ECS",
+        lambda: read_json(
+            "kac-aws",
+            "ecs",
+            "describe-services",
+            "--cluster",
+            cluster,
+            "--services",
+            "web",
+            "data",
+            "--region",
+            region,
+            "--query",
+            "{services:services[].{serviceName:serviceName,status:status,desiredCount:desiredCount,runningCount:runningCount,pendingCount:pendingCount},failures:failures[].reason}",
+            "--output",
+            "json",
+        ),
+        {},
+    )
+    services = ecs.get("services") or []
+    failures = ecs.get("failures") or []
+    state = activity(services)
+    if failures:
+        state = "no-cluster" if "ClusterNotFoundException" in failures else "unknown"
+    return {
+        "stage": stage,
+        "owner": owner,
+        "owner_source": source,
+        "author": author,
+        "login": login,
+        "branch": "present" if sha else "missing",
+        "sha": sha,
+        "last_commit": metadata.get("committer", {}).get("date"),
+        "stack_status": stack["StackStatus"],
+        "stack_created": stack["CreationTime"],
+        "stack_updated": stack.get("LastUpdatedTime") or stack["CreationTime"],
+        "activity": state,
+        "tasks": {
+            s["serviceName"]: {
+                "running": s["runningCount"],
+                "desired": s["desiredCount"],
+                "pending": s["pendingCount"],
+            }
+            for s in services
+        },
+        "service_failures": failures,
+        "merged_to_main": main_merge_status(checks.get("main"), pulls_checked),
+        "merges": checks,
+        "same_tip_as": sorted(
+            name for name, tip in heads.items() if tip == sha and name != stage
+        ),
+        "pulls": [
+            {
+                "number": p["number"],
+                "target": p["base"]["ref"],
+                "author": (p.get("user") or {}).get("login"),
+                "merged_at": p["merged_at"],
+                "state": "merged" if p["merged_at"] else p["state"],
+                "current_tip": p["head"]["sha"] == sha,
+            }
+            for p in pulls
+        ],
+        "errors": errors,
+    }
+
+
+SUMMARY_COLUMNS = ["AUTHOR", "ENVIRONMENT", "OWNER (SOURCE)", "ACTIVITY", "IN MAIN"]
+
+
+def summary_columns(row):
+    owner = f"{row['owner']} ({row['owner_source']})" if row["owner"] else "-"
+    merged = {True: "Yes", False: "No", None: "Unknown"}[row["merged_to_main"]]
+    return [row["author"] or "-", row["stage"], owner, row["activity"], merged]
+
+
+def table(rows):
+    lines = [
+        [
+            *SUMMARY_COLUMNS,
+            "WEB+DATA",
+            "STACK UPDATED",
+            "COMMIT",
+            "BRANCH / TARGETS",
+        ]
+    ]
+    for row in rows:
+        tasks = row["tasks"]
+        counts = " ".join(
+            f"{tasks[name]['running']}/{tasks[name]['desired']}"
+            if name in tasks
+            else "?"
+            for name in ("web", "data")
+        )
+        notes = [
+            f"{base}={status}"
+            for base, status in row["merges"].items()
+            if base != "main"
+        ]
+        if row["branch"] == "missing":
+            notes.insert(0, "branch missing")
+        if "MISSING" in row["service_failures"]:
+            notes.append("missing ECS service")
+        notes.extend(
+            f"#{p['number']} {p['state']}"
+            + ("" if p["current_tip"] else " (other tip)")
+            for p in row["pulls"]
+        )
+        if row["same_tip_as"]:
+            notes.append("same tip as " + ", ".join(row["same_tip_as"]))
+        if row["stack_status"] not in ("CREATE_COMPLETE", "UPDATE_COMPLETE"):
+            notes.append(row["stack_status"])
+        if row["errors"]:
+            notes.append("incomplete")
+        lines.append(
+            [
+                *summary_columns(row),
+                counts,
+                row["stack_updated"][:10],
+                (row["last_commit"] or "-")[:10],
+                ", ".join(notes),
+            ]
+        )
+    print_grid(lines)
+    print_summary(rows)
+
+
+def slack_table(rows):
+    lines = [SUMMARY_COLUMNS, *map(summary_columns, rows)]
+    print("Ephemeral environments")
+    print_summary(rows)
+    print("In main shows whether the current branch tip reached main.")
+    print("```")
+    print_grid(lines, slack=True)
+    print("```")
+
+
+def print_grid(lines, *, slack=False):
+    # External names can include terminal controls or break out of a Slack code block.
+    clean = [
+        ["".join(c if c.isprintable() else "?" for c in field) for field in line]
+        for line in lines
+    ]
+    widths = [max(map(len, col)) for col in zip(*clean)]
+    separator = " | " if slack else "  "
+    for index, line in enumerate(clean):
+        text = separator.join(value.ljust(width) for value, width in zip(line, widths))
+        print((text.replace("`", "'") if slack else text).rstrip())
+        if slack and index == 0:
+            print("-+-".join("-" * width for width in widths))
+
+
+def print_summary(rows):
+    counts = Counter(r["activity"] for r in rows)
+    print(
+        f"{len(rows)} environments",
+        *(f"{counts[k]} {k}" for k in sorted(counts)),
+        sep=" | ",
+    )
+
+
+def main(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--repo", help="GitHub OWNER/REPO (default: current repository)"
+    )
+    parser.add_argument(
+        "--project",
+        help="stack prefix before '-' (default: first repository name segment)",
+    )
+    parser.add_argument("--region", default="us-east-1")
+    parser.add_argument(
+        "--stage", action="append", default=[], help="exact stage, repeatable"
+    )
+    parser.add_argument(
+        "--exclude",
+        action="append",
+        default=[],
+        help="additional shared stage, repeatable",
+    )
+    parser.add_argument(
+        "--base",
+        action="append",
+        default=[],
+        help="additional comparison branch, repeatable",
+    )
+    parser.add_argument(
+        "--author", help="exact latest commit author name or GitHub login"
+    )
+    parser.add_argument(
+        "--mine",
+        action="store_true",
+        help="only environments attributed to my GitHub login",
+    )
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument("--json", action="store_true", help="emit author-sorted JSON")
+    output.add_argument(
+        "--slack", action="store_true", help="print a compact Slack table"
+    )
+    args = parser.parse_args(argv)
+    view = ["gh", "repo", "view"]
+    if args.repo:
+        view.append(args.repo)
+    info = read_json(*view, "--json", "nameWithOwner,defaultBranchRef")
+    repo = info["nameWithOwner"]
+    default = info["defaultBranchRef"]["name"]
+    project = args.project or repo.split("/")[1].split("-")[0]
+    me = read_json("gh", "api", "user")["login"].casefold() if args.mine else None
+    heads = {
+        b["name"]: b["commit"]["sha"]
+        for b in pages(f"repos/{repo}/branches?per_page=100")
+    }
+    stacks = read_json(
+        "kac-aws",
+        "cloudformation",
+        "describe-stacks",
+        "--region",
+        args.region,
+        "--query",
+        "{Stacks:Stacks[].{StackName:StackName,StackStatus:StackStatus,ParentId:ParentId,Tags:Tags,CreationTime:CreationTime,LastUpdatedTime:LastUpdatedTime}}",
+        "--output",
+        "json",
+    )["Stacks"]
+    items = candidates(stacks, project, default, args.stage, args.exclude)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        rows = list(
+            pool.map(
+                lambda item: inspect_stage(
+                    item, repo, heads, ["main", default, *args.base], args.region
+                ),
+                items,
+            )
+        )
+    errors = [(r["stage"], e) for r in rows for e in r["errors"]]
+    if me:
+        rows = [r for r in rows if (r["owner"] or "").casefold().lstrip("@") == me]
+    if args.author:
+        rows = [
+            r
+            for r in rows
+            if args.author.casefold()
+            in {(r[k] or "").casefold() for k in ("author", "login")}
+        ]
+    rows.sort(
+        key=lambda r: (
+            not r["author"],
+            (r["author"] or "").casefold(),
+            r["stage"].casefold(),
+        )
+    )
+    if args.json:
+        print(json.dumps(rows, indent=2))
+    elif args.slack:
+        slack_table(rows)
+    else:
+        table(rows)
+    for stage, message in errors:
+        print(f"{stage}: {message}", file=sys.stderr)
+    return 2 if errors else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except LookupFailure as error:
+        sys.exit(f"Inventory unavailable: {error}")
