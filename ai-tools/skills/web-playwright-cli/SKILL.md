@@ -1,6 +1,6 @@
 ---
 name: web-playwright-cli
-description: "Use when a task needs Playwright-backed browser automation from the shell: open or attach to browser sessions, inspect snapshots and element refs, click/type/fill forms, debug Playwright tests, inspect console/network/storage, run Playwright snippets, capture screenshots/traces/videos, or generate reliable test code. Prefer for repeatable browser workflows and Playwright test work; not for static HTTP fetches, JSON APIs, or simple web search."
+description: "Use for Playwright browser automation, session management, element discovery, forms, console or network diagnostics, test generation, debugging, screenshots and traces. Also covers optional Browser Use discovery followed by Playwright verification."
 ---
 
 # playwright-cli
@@ -33,6 +33,15 @@ playwright-cli close
 ```
 
 Use refs from the latest snapshot by default. Re-run `snapshot` after navigation, major DOM changes, or a failed ref action. Use CSS selectors or Playwright locators only when refs are unavailable or unstable.
+
+## Optional Browser Use discovery
+
+When explicitly requested for an unfamiliar, non-sensitive page, follow
+[Browser Use discovery](references/browser-use.md). The helper uses fresh
+local Chromium and returns candidate control labels without a model call.
+Verify them in a new Playwright snapshot. Keep login flows, state changes,
+traces, debugging and assertions in Playwright. Never transfer a profile,
+cookies or element references between the two tools.
 
 ## Operating Rules
 

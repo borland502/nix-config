@@ -95,7 +95,7 @@ vars:
     sh: |
       {{if eq OS "windows"}}echo windows{{else}}
       case "{{.HOST | default .DETECTED_HOST}}" in
-        "wsl") echo "jhettenh@wsl" ;;
+        "wsl") echo "jhettenh@nixos-wsl" ;;
         *) echo "jhettenh@{{.HOST | default .DETECTED_HOST}}" ;;
       esac
       {{end}}
@@ -111,7 +111,7 @@ vars:
     sh: |
       {{if eq OS "windows"}}echo .{{else}}
       case "{{.HOST | default .DETECTED_HOST}}" in
-        "wsl") printf 'path:%s#jhettenh@wsl\n' "$PWD" ;;
+        "wsl") printf 'path:%s#%s\n' "$PWD" "{{.HOME_ATTR}}" ;;
         *) printf '.#%s\n' "{{.HOME_ATTR}}" ;;
       esac
       {{end}}

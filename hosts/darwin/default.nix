@@ -27,7 +27,6 @@ in {
       git
       curl
       wget
-      htop
       tree
       base16-schemes # Required for Stylix theming
       # GNU coreutils ahead of the BSD userland so shell scripts (cache-scan,

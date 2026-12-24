@@ -676,7 +676,7 @@ not permit manual hook execution.
 
 The shared package set in `home-manager/common.nix` usually provides these CLI
 tools on managed hosts (filtered by host support — verify with `command -v`
-when portability matters): git, gh, gh-dash, lazygit, delta, curl, wget, gcc,
+when portability matters): git, gh, lazygit, delta, curl, wget, gcc,
 go, gopls, govulncheck, delve (`dlv`), go-task (`task`), pkg-config, python3,
 pipx, uv, maven, awscli2, awslogs, aws-sam-cli, bun, docker,
 docker-buildx, docker-compose, overmind, bat, eza, fzf, fd, ripgrep (`rg`),
@@ -729,6 +729,19 @@ Known gaps and traps (verified on managed darwin hosts):
   A bare `zsh -c`, `env -i`, or `sudo` gets the system default PATH where they
   are missing or BSD-flavored — use `zsh -lc`, pass `PATH` explicitly, or use
   absolute paths (see the shell-pitfalls skill, "Subshell PATH loss").
+
+### On-demand CLI tools
+
+Use a temporary Nix shell for `gh-dash`, `arp-scan`, `nix-tree`, `dix`, and
+`htop`. Each command has the same name as its nixpkgs package. For example,
+run `nix shell nixpkgs#htop --command htop` to open the process viewer.
+
+From the nix-config checkout, use the pinned nixpkgs input for a reproducible
+version of the tool.
+
+```sh
+nix shell --inputs-from . --no-update-lock-file nixpkgs#nix-tree --command nix-tree
+```
 
 ## macOS (darwin) Quirks
 

@@ -60,15 +60,19 @@ if [[ -f $AGE_KEY_FILE ]]; then
 	exit 0
 fi
 
-info "Paste your age private key below (input is hidden)."
-muted "  It should start with AGE-SECRET-KEY-1..."
+if ! command -v age-keygen >/dev/null; then
+	error "Install age before provisioning the identity."
+	exit 1
+fi
+info "Paste one native age private key below (input is hidden)."
+muted "  Both post-quantum and legacy identities are supported."
 print
 
 while true; do
 	AGE_KEY=$(
 		gum input \
 			--password \
-			--placeholder "AGE-SECRET-KEY-1..." \
+			--placeholder "AGE-SECRET-KEY-..." \
 			--prompt "> " \
 			--prompt.foreground $C_PURPLE \
 			--cursor.foreground $C_PURPLE \
@@ -81,11 +85,13 @@ while true; do
 		continue
 	fi
 
-	# Normalise — strip surrounding whitespace and any trailing carriage returns
-	AGE_KEY=$(printf '%s' $AGE_KEY | tr -d '\r' | xargs)
-
-	if [[ $AGE_KEY != AGE-SECRET-KEY-1* ]]; then
-		error "That doesn't look like an age private key (expected AGE-SECRET-KEY-1...)."
+	# Keep the identity out of process arguments. Accept one native key and
+	# let the installed age implementation validate its encoding and checksum.
+	AGE_KEY=${AGE_KEY#"${AGE_KEY%%[![:space:]]*}"}
+	AGE_KEY=${AGE_KEY%"${AGE_KEY##*[![:space:]]}"}
+	if [[ $AGE_KEY != AGE-SECRET-KEY-* || $AGE_KEY == *[[:space:]]* ]] ||
+		! print -r -- "$AGE_KEY" | age-keygen -y >/dev/null 2>&1; then
+		error "Invalid or unsupported age identity. Check the key and age version."
 		if ! gum confirm \
 			--prompt.foreground $C_YELLOW \
 			--selected.background $C_PURPLE --selected.foreground $C_TEXT \
@@ -100,12 +106,13 @@ while true; do
 	break
 done
 
+umask 077
+setopt no_clobber
 mkdir -p -- $AGE_KEY_FILE:h
-printf '%s\n' $AGE_KEY >$AGE_KEY_FILE
-chmod 600 $AGE_KEY_FILE
+print -r -- "$AGE_KEY" >$AGE_KEY_FILE
+unset AGE_KEY
 
 success "Age key written to $AGE_KEY_FILE (mode 600)."
 print
-muted "  Run \`home-manager switch\` (or \`nixos-rebuild switch\`) to pick up the"
-muted "  new key — chezmoi and sops-nix will use it automatically on next apply."
+muted "  Run \`task switch\` to activate the new identity for chezmoi and sops-nix."
 print

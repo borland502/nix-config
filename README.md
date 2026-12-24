@@ -252,6 +252,33 @@ task lint:secrets
 The secret-hygiene check rejects plaintext internal endpoints, credentials,
 and unencrypted work-repository files before commit.
 
+### Age warnings during activation
+
+An [age post-quantum warning](https://age-encryption.org/pq-warning) means
+that an operation uses a legacy identity. A successful switch can finish
+with this warning. Investigate any separate decryption or activation error.
+Fresh installs can provision either native key type with
+`zsh -f scripts/provision-secrets.sh`. The script preserves existing keys.
+
+1. Keep an offline copy of the old identity for historical backups. Verify
+   that age, SOPS, sops-nix, chezmoi and backup tooling on every host can
+   use the new key type before changing recipients.
+2. With age 1.4 or later, generate a separate identity using
+   `age-keygen -o ~/.config/sops/age/keys-pq.txt`. Back it up securely.
+   Verify the public recipient begins with `age1pq1`. Never commit a
+   private key or append a second key to the active identity file.
+3. Stage the new identity on each host. Update the public recipients in
+   `.sops.yaml` and follow the [SOPS key management guide](https://getsops.io/docs/usage/key-management/)
+   to update recipients and rotate data keys for every encrypted document.
+   Re-encrypt the age-managed chezmoi files for the new recipient, keeping
+   plaintext out of Git and logs.
+4. Verify decryption with the new identity alone before switching the active
+   `keys.txt` on each host. Check the generated chezmoi recipient, run
+   `task check:secret-hygiene`, then verify activation and a backup restore.
+   Keep the old identity offline for older generations.
+5. Rotate long-lived credentials present in previously published ciphertext.
+   Changing the current files cannot protect copies in Git history.
+
 ## Operational helpers
 
 Chezmoi deploys helpers to `~/.local/bin`. Detailed usage lives in
@@ -472,8 +499,11 @@ Documentation queries go to the respective hosted service. Playwright MCP
 0.0.88 runs through the managed `playwright-mcp` launcher, uses the installed
 Google Chrome on macOS and Nix Chromium on Linux, and puts generated output
 under `~/.cache/codex/playwright-mcp`. Its isolated sessions don't reuse your
-normal browser profile. The existing Playwright CLI skill remains available
-for repeatable shell-based browser workflows.
+normal browser profile. The [Playwright CLI skill](ai-tools/skills/web-playwright-cli/SKILL.md)
+also supports optional Browser Use discovery in fresh local Chromium.
+Playwright verifies the resulting control hints in a separate session.
+See [local tool boundaries](docs/local-tool-boundaries.md) for offline
+testing and considerations for Mac-only analysis tools.
 
 [Skillgrade](https://github.com/mgechev/skillgrade) runs repeatable tasks to
 check how well agent skills work. The managed `skillgrade` launcher uses
@@ -546,6 +576,22 @@ installed `htmlpdf` converter. Use trusted HTML only.
 The package includes local examples and reference material. It starts no
 background service and installs no browser.
 
+### Terminal colors
+
+Home Manager reads Monokai Spectrumish from
+`chezmoi/dot_config/colors/monokai.toml`. Delta uses the palette for Git
+diffs, lnav for log levels, and tealdeer for examples. Glow and
+`gum format` share a Markdown style. The other Gum defaults use
+command-specific variables so scripts can override them with flags.
+
+For a D2 diagram that needs the same colors, prepend the generated fragment
+to a diagram without its own theme settings. Run from the diagram directory
+so relative paths resolve correctly.
+
+```sh
+cat ~/.config/d2/monokai-spectrumish.d2 diagram.d2 | d2 - diagram.svg
+```
+
 ### Shared editorial review
 
 The [document-editorial skill](ai-tools/skills/document-editorial/SKILL.md)
@@ -553,6 +599,10 @@ covers READMEs, pull request descriptions and review replies, Jira tickets,
 commit messages, release notes, Confluence pages, Word documents, and PDFs.
 The [code-comments skill](ai-tools/skills/code-comments/SKILL.md) covers inline
 comments, API documentation comments, and docstrings in source code.
+
+Use the [tone guide](ai-tools/skills/document-editorial/references/style.md#tone)
+to match the writer and audience. The [source guide](ai-tools/skills/document-editorial/references/sources.md)
+shows how to cite decisions, shipped changes, and test results.
 
 Home Manager installs Vale and `editorial-lint`. The helper checks explicit
 Markdown, HTML, XHTML, or plain-text files using one selected style profile:
@@ -620,6 +670,9 @@ task lint:toml
 task check:secret-hygiene
 task check:agent-tools   # offline Python and shell regression fixtures
 ```
+
+See [Task performance and diagnostics](docs/task-performance.md) for the
+activation order, lower-memory checks and ways to compare tool choices.
 
 Install the tracked pre-commit hooks once per clone:
 
@@ -773,6 +826,7 @@ Substantial sources and influences include:
 | [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) | Pinned templates, references, importers, checks, and exporters. The Nix package includes the upstream MIT license. |
 | [The Elements of Style](https://www.gutenberg.org/ebooks/37134) | Public-domain composition and usage principles adapted for technical documents. |
 | [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style) | Inspiration for the document-scoped clarity and concision guidance. The local adaptation avoids loading the full book for each review. |
+| [blader/humanizer](https://github.com/blader/humanizer/blob/772ddef05eaca885ea74a24eb3ff56c96a200a3b/SKILL.md) | Guidance on voice, direct openings, and specific attribution. |
 | [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/) | Default technical-writing style for the shared editorial workflow. |
 | [vale-cli/vale](https://github.com/vale-cli/vale) and [vale-cli/Microsoft](https://github.com/vale-cli/Microsoft) | Pinned prose checker and default Microsoft rule package. Both include their MIT licenses. |
 | [Google developer documentation style guide](https://developers.google.com/style) and [vale-cli/Google](https://github.com/vale-cli/Google) | Selectable developer-documentation profile with the rule package's MIT notice. |

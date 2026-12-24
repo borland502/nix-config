@@ -155,14 +155,9 @@ in {
           export DOCKER_BUILDKIT=1
           export GOMPLATE_CONFIG="$XDG_CONFIG_HOME/gomplate/gomplate.yaml"
 
-          # UI configuration
-          export GUM_CHOOSE_CURSOR_FOREGROUND="$green"
-          export GUM_CHOOSE_ITEM_FOREGROUND="$blue"
-          export GUM_CHOOSE_SELECTED_FOREGROUND="$purple"
-          export GUM_INPUT_CURSOR_FOREGROUND="$green"
+          # Theme colors are shared across shells via home.sessionVariables.
           export GUM_INPUT_PLACEHOLDER="What is the value?"
           export GUM_INPUT_PROMPT="> "
-          export GUM_INPUT_PROMPT_FOREGROUND="$blue"
           export GUM_INPUT_WIDTH=120
           export HAS_ALLOW_UNSAFE='y'
 

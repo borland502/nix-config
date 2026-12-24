@@ -14,13 +14,20 @@ tasks:
     cmd: |
       set -e
       cd "$(git rev-parse --show-toplevel)"
-      homes=$(nix eval --json ".#homeConfigurations" --apply builtins.attrNames)
-      printf '%s\n' "$homes" | jq -r '.[]' | while IFS= read -r home; do
-        attr=$(jq -Rn --arg name "$home" '$name')
-        printf 'Evaluating %s\n' "$home" >&2
-        nix eval --raw ".#homeConfigurations.$attr.activationPackage.drvPath"
-        printf '\n'
-      done
+      # Keep a lower-memory option for small builders and per-home diagnostics.
+      if [ "${HOMES_SERIAL:-0}" = 1 ]; then
+        homes=$(nix eval --json ".#homeConfigurations" --apply builtins.attrNames)
+        names=$(printf '%s\n' "$homes" | jq -r '.[]')
+        printf '%s\n' "$names" | while IFS= read -r home; do
+          attr=$(jq -Rn --arg name "$home" '$name')
+          printf 'Evaluating %s\n' "$home" >&2
+          nix eval --raw ".#homeConfigurations.$attr.activationPackage.drvPath"
+          printf '\n'
+        done
+      else
+        homes=$(nix eval --json ".#homeConfigurations" --apply 'homes: builtins.mapAttrs (_: home: home.activationPackage.drvPath) homes')
+        printf '%s\n' "$homes" | jq -er 'to_entries[] | "\(.key) \(.value)"'
+      fi
       if [ "$(uname -s)" = Darwin ]; then
         nix eval --raw ".#darwinConfigurations.darwin.system.drvPath"
         printf '\n'
@@ -145,7 +152,6 @@ tasks:
     cmd: |
       statix check . -i secrets
       deadnix --exclude secrets .
-      task check:copilot-instructions
       task check:agent-instructions
       task check:instruction-size
       task check:agent-context-budget
@@ -175,7 +181,14 @@ tasks:
   lint:actions:
     desc: Audit GitHub Actions workflows and Dependabot config for security issues
     platforms: [linux, darwin]
-    cmd: zizmor --offline --no-progress .github
+    cmd: |
+      set -e
+      if command -v actionlint >/dev/null; then
+        actionlint
+      else
+        printf '%s\n' 'For workflow syntax checks run nix develop .#validation --command task lint:actions' >&2
+      fi
+      zizmor --offline --no-progress .github
 
   lint:md:
     desc: Lint markdown files (skips vendored deps, .worktrees/, ai-tools/, secrets/, chezmoi-generated agent instructions, and the CLAUDE.md pointer)

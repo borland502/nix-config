@@ -52,11 +52,20 @@ assert_eq $rc 0
 assert_contains "$out" 'already present'
 assert_eq "$(cat -- $key)" 'AGE-SECRET-KEY-1EXISTING'
 
-FIXTURE_KEY='  AGE-SECRET-KEY-1NEWKEY  ' run provision-secrets.sh $tmp/h2
-assert_eq $rc 0
-key=$tmp/h2/.config/sops/age/keys.txt
-assert_eq "$(cat -- $key)" 'AGE-SECRET-KEY-1NEWKEY'
-[[ $(ls -l $key) == -rw-------* ]] || fail "key file mode is not 600: $(ls -l $key)"
+for kind in false true; do
+	identity=$(age-keygen -pq=$kind 2>/dev/null | tail -n 1)
+	FIXTURE_KEY="  $identity  " run provision-secrets.sh $tmp/h2-$kind
+	assert_eq $rc 0
+	key=$tmp/h2-$kind/.config/sops/age/keys.txt
+	[[ $(cat -- $key) == "$identity" ]] || fail 'identity changed while provisioning'
+	[[ $out != *"$identity"* ]] || fail 'private key echoed in output'
+	[[ $(ls -l $key) == -rw-------* ]] || fail "key file mode is not 600: $(ls -l $key)"
+done
+
+# A truncated identity still has the correct prefix but an invalid checksum.
+FIXTURE_KEY="${identity%?}" FIXTURE_CONFIRM=1 run provision-secrets.sh $tmp/invalid
+assert_eq $rc 1
+[[ ! -e $tmp/invalid/.config/sops/age/keys.txt ]] || fail 'invalid key written'
 
 FIXTURE_KEY='not-a-key' FIXTURE_CONFIRM=1 run provision-secrets.sh $tmp/h3
 assert_eq $rc 1
