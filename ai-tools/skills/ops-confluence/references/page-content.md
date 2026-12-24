@@ -44,6 +44,18 @@ accounts of what the agent tried. Turn a finding that matters into a plain
 statement with its source. A runbook is an exception: its steps are for people,
 so they belong in the body.
 
+## Help readers check a claim
+
+Link the decision, test run or versioned reference beside the statement it
+supports. A ticket can explain what the team planned. Use release or
+deployment records to say what changed for users. For a field mapping, put
+the source column and any transformation in the same row.
+
+If several claims share a source, link it once where the group starts.
+For a longer list, follow the [source guidance](../../document-editorial/references/sources.md)
+and put the sources before the appendix. Check that the intended audience
+can open the links. Keep existing page links, macros, and anchors intact.
+
 ## Add the plan to the page
 
 Attach the file, then link to it from the body:

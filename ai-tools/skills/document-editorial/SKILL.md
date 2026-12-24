@@ -5,26 +5,24 @@ description: Use when drafting, revising, or proofreading engineering prose, inc
 
 # Document editorial review
 
-Use the project's chosen style guide and [style principles](references/style.md)
-for engineering prose. For source comments and docstrings, use
-[code-comments](../code-comments/SKILL.md). A review reply on a line of code
-is editorial prose. A suggested replacement comment in that reply follows the
-source-comment conventions.
+Follow the project's style guide and [style principles](references/style.md).
+Use [code-comments](../code-comments/SKILL.md) for source comments and
+docstrings, including suggested replacements. Review replies are prose.
 
 ## Preserve meaning
 
 Keep requirements and their strength (MUST, SHOULD, MAY), negation, warnings,
 quantities, units, version constraints, uncertainty, and attribution intact.
 Preserve executable examples, identifiers, URLs, quotations, and citations.
-If an edit needs a new fact or a decision between plausible meanings, flag the
-specific ambiguity rather than silently choosing. Existing authorization still
-applies; an editorial review adds no publishing or deployment permission.
+Flag missing facts and ambiguous meanings. An editorial review adds no
+publishing or deployment permission. Existing authorization still applies.
 
 ## Review the prose
 
-Work at the requested scale. For a whole document, check purpose, audience,
-heading order, prerequisites, and whether a reader can follow the procedure.
-For a narrow correction, preserve the surrounding structure.
+Match the writer's voice to the reader. Writing examples guide tone only. Take facts
+from the draft and verified [sources](references/sources.md). Keep a narrow
+edit local. For a whole document, check purpose, heading order, prerequisites
+and whether a reader can follow the procedure.
 
 Check grammar and usage: agreement, punctuation, tense, ambiguous pronouns,
 parallel lists, and terms used consistently. Then improve clarity and flow:
