@@ -22,8 +22,10 @@ What is the data task?
 `-- Intentional raw text replacement, including comments -> sd
 ```
 
-Prefer a structured editor for data values; raw replacement can change unrelated
-keys or break syntax. For interactive inspection see [jless](../cli-jless/SKILL.md).
+Use [Miller](../cli-miller/SKILL.md) for a stream of records and
+[DuckDB](../cli-duckdb/SKILL.md) for SQL across files. Prefer a structured
+editor for data values. Raw replacement can change unrelated keys or break
+syntax. For interactive inspection see [jless](../cli-jless/SKILL.md).
 
 ## Use the deployed major version
 

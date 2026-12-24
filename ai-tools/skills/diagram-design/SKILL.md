@@ -28,6 +28,7 @@ library=$("$tool" path)
 Use the packaged references as design advice. The local command owns setup
 and export. Skip upstream onboarding, account configuration, and reporting.
 See [command examples](references/commands.md) for import, theme, and export.
+For editable `.d2` files, follow [D2 validation and preview](references/d2.md).
 
 ## Plan the drawing
 

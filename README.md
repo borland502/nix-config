@@ -386,6 +386,20 @@ reviewed stable version. Newer stable releases are accepted.
 Chezmoi also runs the updater when its managed script changes. It reports
 errors and continues activation. Use `task agents:update` to retry separately.
 
+### Command-line guides
+
+Choose the guide for the question at hand. Each guide links to the tool
+maintainer's skill or documentation. The examples run locally without
+installing another skill collection.
+
+| Task | Guides |
+| --- | --- |
+| Locate paths, search text, or match syntax | [fd](ai-tools/skills/cli-fd/SKILL.md), [ripgrep](ai-tools/skills/cli-rg/SKILL.md), [ast-grep](ai-tools/skills/cli-ast-grep/SKILL.md), [rga](ai-tools/skills/cli-rga/SKILL.md) |
+| Select fields or summarize data | [jq, yq, and gron](ai-tools/skills/cli-jless/references/fields.md), [Miller](ai-tools/skills/cli-miller/SKILL.md), [DuckDB](ai-tools/skills/cli-duckdb/SKILL.md) |
+| Review pull requests or inspect services | [GitHub CLI](ai-tools/skills/github-ops/references/reviews-and-ci.md), [Docker Compose](ai-tools/skills/cli-docker/SKILL.md) |
+| Inspect a page or check prose | [Playwright CLI](ai-tools/skills/web-playwright-cli/references/cli-reference.md), [Defuddle](ai-tools/skills/defuddle/SKILL.md), [Vale](ai-tools/skills/document-editorial/references/profiles.md#review-vale-alerts) |
+| Present a result | [Gum tables](ai-tools/skills/cli-gum-tables/SKILL.md), [D2 diagrams](ai-tools/skills/diagram-design/references/d2.md) |
+
 ### Model tiers and permissions
 
 Claude Code's local `/code-review` uses the [review guide](REVIEW.md) from

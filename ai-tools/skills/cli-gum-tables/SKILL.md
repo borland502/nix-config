@@ -23,7 +23,8 @@ The default picker waits for input. Use `--print` in agent runs even when
 a terminal is attached. In a reusable script, check whether stdout is a
 terminal and whether Gum supports `--print` before adding presentation.
 When it doesn't, keep the requested data format. Don't install Gum just to
-display a result.
+display a result. Check `gum table --help` for the local flags and the
+[Gum documentation](https://github.com/charmbracelet/gum) for other widgets.
 
 ## Render a static preview
 

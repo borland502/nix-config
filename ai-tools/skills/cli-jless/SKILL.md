@@ -1,6 +1,6 @@
 ---
 name: cli-jless
-description: Use when interactively exploring unfamiliar JSON or YAML in a terminal, or choosing between jless, jq, yq, gron, and dasel for structured data.
+description: Use when exploring JSON or YAML in jless, selecting fields with jq or yq, or discovering nested paths with gron.
 ---
 
 # Browse JSON and YAML with jless
@@ -20,8 +20,9 @@ Need structured data?
 `-- Literal text search without parsing -> rg
 ```
 
+For a noninteractive task, see [jq, yq, and gron](references/fields.md)
+for filtering records, preserving false values and locating nested fields.
 For cross-format examples, see [dasel](../cli-dasel/SKILL.md).
-jless is a viewer; use a parser to produce machine-readable output.
 
 ## Use
 
