@@ -44,6 +44,28 @@ accounts of what the agent tried. Turn a finding that matters into a plain
 statement with its source. A runbook is an exception: its steps are for people,
 so they belong in the body.
 
+## Help readers check a claim
+
+Link the decision, test run or versioned reference beside the statement it
+supports. A ticket can explain what the team planned. Use release or
+deployment records to say what changed for users. For a field mapping, put
+the source column and any transformation in the same row.
+
+If several claims share a source, link it once where the group starts.
+For a longer list, follow the [source guidance](../../document-editorial/references/sources.md)
+and put the sources before the appendix. Check that the intended audience
+can open the links. Keep existing page links, macros, and anchors intact.
+
+When combining pages, trace repeated statements back to the original record.
+Two pages quoting one incident report still describe one observation.
+State the time window and environment if either affects the conclusion.
+For example, “The staging log shows no retries during the ten-minute test”
+leaves production behavior open.
+
+Check the rendered page for stray drafting notes and missing references.
+Inspect storage comments before changing them. Preserve functional markup,
+intentional template fields, and instructions inside code examples.
+
 ## Add the plan to the page
 
 Attach the file, then link to it from the body:

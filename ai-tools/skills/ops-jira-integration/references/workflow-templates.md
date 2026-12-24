@@ -81,6 +81,17 @@ results from the actual test run, including failures and skipped checks.
 Omit unmeasured coverage. If a check was skipped, explain why. Never
 infer a passing result from the presence of a test file.
 
+Treat the examples as prompts. Replace placeholders with verified details
+and drop unused sections. Keep a proposed change, a reviewer's request, and
+an approved decision distinct. Link the relevant comment or run when the
+distinction matters. See the [source guide](../../document-editorial/references/sources.md)
+for conflicting reports and indirect attribution.
+
+For example, if one reviewer requests a test at the retry limit and the
+run covers only the first of three retries, write “One reviewer asked
+about the retry limit. This run passed after one retry. It didn't reach
+the limit of three.”
+
 **Starting Work:**
 
 ```text

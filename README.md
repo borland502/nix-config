@@ -570,6 +570,10 @@ commit messages, release notes, Confluence pages, Word documents, and PDFs.
 The [code-comments skill](ai-tools/skills/code-comments/SKILL.md) covers inline
 comments, API documentation comments, and docstrings in source code.
 
+Use the [tone guide](ai-tools/skills/document-editorial/references/style.md#tone)
+to match the writer and audience. The [source guide](ai-tools/skills/document-editorial/references/sources.md)
+shows how to cite decisions, shipped changes, and test results.
+
 Home Manager installs Vale and `editorial-lint`. The helper checks explicit
 Markdown, HTML, XHTML, or plain-text files using one selected style profile:
 
@@ -791,6 +795,7 @@ Substantial sources and influences include:
 | [microsoft/playwright-mcp](https://github.com/microsoft/playwright-mcp) | Browser automation MCP with isolated browser sessions. |
 | [The Elements of Style](https://www.gutenberg.org/ebooks/37134) | Public-domain composition and usage principles adapted for technical documents. |
 | [obra/the-elements-of-style](https://github.com/obra/the-elements-of-style) | Inspiration for the document-scoped clarity and concision guidance. The local adaptation avoids loading the full book for each review. |
+| [blader/humanizer](https://github.com/blader/humanizer/blob/772ddef05eaca885ea74a24eb3ff56c96a200a3b/SKILL.md) | Guidance on voice, direct openings, and specific attribution. |
 | [Microsoft Writing Style Guide](https://learn.microsoft.com/en-us/style-guide/) | Default technical-writing style for the shared editorial workflow. |
 | [vale-cli/vale](https://github.com/vale-cli/vale) and [vale-cli/Microsoft](https://github.com/vale-cli/Microsoft) | Pinned prose checker and default Microsoft rule package. Both include their MIT licenses. |
 | [Google developer documentation style guide](https://developers.google.com/style) and [vale-cli/Google](https://github.com/vale-cli/Google) | Selectable developer-documentation profile with the rule package's MIT notice. |
