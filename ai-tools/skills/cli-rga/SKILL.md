@@ -20,7 +20,7 @@ What are you searching?
 `-- Timestamped log correlation or log SQL -> lnav
 ```
 
-Use `rg` as the default for ordinary repository search. Choose
+Use [rg](../cli-rg/SKILL.md) for text or [fd](../cli-fd/SKILL.md) for paths. Choose
 [ast-grep](../cli-ast-grep/SKILL.md) for syntax, [dasel](../cli-dasel/SKILL.md) for
 cross-format fields, or [lnav](../cli-lnav/SKILL.md) for log timelines.
 

@@ -1,6 +1,10 @@
 # CLI Reference
 
-Use this as a map, not as a substitute for `playwright-cli <command> --help`.
+Check `playwright-cli <command> --help` against the installed version.
+The [Playwright CLI skill](https://github.com/microsoft/playwright-cli/blob/main/skills/playwright-cli/SKILL.md)
+covers newer commands. For snapshot comparisons, `playwright-cli --raw snapshot`
+omits status and generated code. Check whether the result contains the snapshot
+or its path. Refresh refs after navigation and keep page data private.
 
 ## Session Lifecycle
 

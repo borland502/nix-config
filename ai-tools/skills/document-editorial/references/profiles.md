@@ -29,6 +29,19 @@ and CDATA separately when working with storage markup. Use editorial judgment
 for grammar and meaning. When a checker is unavailable, review the text manually
 and record that limitation. Preserve project lint rules during a prose edit.
 
+## Review Vale alerts
+
+For a failing prose check, start with errors in the requested files. Read
+the surrounding sentence before editing. Check the rule's intent against
+the project vocabulary, especially for command names and quoted output.
+Treat warnings and suggestions as review prompts. Rerun the same check
+and report any unresolved errors. Keep changes to shared rules separate
+from copy edits unless the request covers both.
+
+See [Vale's editing skill](https://github.com/vale-cli/agent-tools/blob/main/skills/fix/SKILL.md)
+for triage and [Vale's agent tools](https://vale.sh/agents) for rule testing.
+The existing project checker or `editorial-lint` handles the local run.
+
 ## Deliberate rule choices
 
 The package pins Vale 3.29.0, Microsoft v0.15.2, Google v0.7.2, RedHat v688,
