@@ -3,10 +3,6 @@
     "bytes": 11870,
     "sha256": "cf3475edcc3f1252d869a3775da84dc9a79b3fc978eb13fbd736ee5509c8ea29"
   },
-  "ai-tools/skills/flow-test-driven-development/SKILL.md": {
-    "bytes": 10851,
-    "sha256": "8142045eb44d333cd2c6785ff2f06fab046154c62de0cd68949c874141a08ce5"
-  },
   "ai-tools/skills/gh-graphql-jq-pipelines/SKILL.md": {
     "bytes": 5739,
     "sha256": "de477e1b54b8b1abf9146a3b10e427c410adc37d7c3102f5ccd8a9ba753c8c1c"
