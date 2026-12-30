@@ -1,63 +1,63 @@
-# Pruning tests after first use
+# Which new tests should stay?
 
-Writing the test first is not optional; keeping it is. A test has done its
-first job once it failed for the right reason and then passed. It stays in the
-suite only if it would catch a defect that no other kept test catches.
+Run this review after the last green cycle and before committing. Inspect the
+diff against the starting revision, including untracked tests, parameter rows
+and new assertions in existing tests. Limit deletions to your additions unless
+the user explicitly requested broader cleanup.
 
-## When and what
+## Require a distinct failure
 
-Prune once the task's last red-green-refactor cycle is green, before
-committing. Review only tests **this change added**, whether new files or new
-cases in existing files. Leave pre-existing tests alone unless your human
-partner asks: deleting them is an incidental diff that a reviewer will
-question.
+For each candidate, complete this sentence in concrete terms.
 
-## Cut or keep
+> If `defect` occurred, this case would fail on `observable result` while the
+> other retained tests would still pass because `coverage gap`.
 
-| Cut | Keep |
-|-----|------|
-| Asserts existence, a constant, a default value or a type | The regression test that reproduced a fixed bug |
-| Re-tests framework, language or library behavior | Boundary, error-path and failure-mode tests |
-| Exercises the same path and outcome as a kept test | One test per distinct branch or outcome |
-| RED-step stepping stone superseded by a stronger test | A contract other code or teams rely on |
-| Debug repro, diagnostic probe or instrumentation | An integration test over a seam nothing else covers |
-| Restates declarative config: a synthesized infrastructure template, a migration file, a CLI flag list | A test of logic inside that config, such as a conditional resource or a computed name |
-| Asserts only on mocks | |
+Keep the case only when all three parts have convincing answers.
 
-"Too simple to test" still does not skip the RED step; pruning decides what
-stays after the test has run.
+1. **Consequence.** Identify a plausible defect that affects a caller, data
+   integrity, access, diagnostics or another documented contract. Lines
+   executed, time spent and the number of branches exercised are insufficient.
+2. **Evidence.** Exercise the code responsible for that outcome. Check the
+   returned result, persisted state, emitted event or meaningful absence of a
+   side effect. A test that can pass with the behavior broken needs a better
+   assertion.
+3. **Unique protection.** Compare against existing tests and the other new
+   cases, including integration coverage. Prefer extending the strongest
+   reliable test over adding another layer. Combine conditions only when the
+   result remains clear and failures stay easy to locate.
 
-## Redundancy check when unsure
+When uncertain, run a safe counterexample in an isolated fixture or disposable
+checkout. Reintroduce the suspected defect there. Confirm the candidate fails
+for that reason, then check whether the remaining tests already catch it.
+Discard the deliberate fault and verify the clean diff. If reproducing it is
+unsafe, use evidence from the original failure and the other assertions. Keep
+unresolved risks explicit.
 
-Temporarily break the production line the test drove, then run the suite with
-the candidate test excluded. If a kept test fails, the candidate is redundant;
-cut it. If nothing fails, it guards something unique; keep it. Restore the
-line before continuing.
+## Cut, combine or replace
 
-## Example
+| Candidate | Decision |
+| --- | --- |
+| Constant, type, export, default, description text or framework behavior | Cut the restatement. Exercise the behavior that depends on it. |
+| Exact SQL, source fragments, call order or an entire generated template | Cut internal shape checks. Assert selected rows, committed behavior or effective permissions. |
+| Mock-only assertions, debug probes and tests for intermediate steps | Remove them once the outcome is covered. A boundary spy can establish a real rule such as no write after rejection. |
+| A separate case per code, branch, fixture or invalid input | Keep a representative per distinct failure. Add a boundary row only when it exposes a different defect. |
+| A regression, negative case or integration test | Apply the same three checks. Its category alone grants no exemption. |
+| Exact bytes, messages, ordering or configuration required by a consumer | Keep a focused assertion where the representation itself is the contract. Avoid snapshots of unrelated fields. |
 
-```typescript
-// Cut: trivial — restates a constant
-test('MAX_RETRIES is 3', () => expect(MAX_RETRIES).toBe(3));
+For example, an existing database test returns only approved records in order.
+Add a denied record to its fixture if needed. Cut an exact SQL assertion and a
+mocked duplicate. Keep a separate empty-result case if it proves the consumer
+returns an empty list instead of raising an error. A required wire format can
+justify a byte comparison even when SQL spelling has no bearing on the result.
 
-// Cut: redundant — same path and outcome as the kept test below
-test('eventually succeeds', async () => {
-  expect(await retryOperation(failTwiceThenSucceed())).toBe('success');
-});
+## Finish
 
-// Keep: pins the retry count and the result
-test('retries failed operations 3 times', async () => { /* ... */ });
+Remove orphaned setup, helpers, imports and empty groups introduced by this
+change. Rerun the full suite and required coverage gates. If coverage falls,
+identify the behavior at risk and strengthen the smallest meaningful case.
+Respect required thresholds and report any remaining failure. Avoid restoring
+redundant assertions just to raise a percentage.
 
-// Keep: the error path nothing else covers
-test('rethrows after the third failure', async () => { /* ... */ });
-```
-
-## Finish the prune
-
-- Delete fixtures, helpers, imports and empty `describe` blocks that only the
-  cut tests used.
-- Re-run the full suite. If the project gates on coverage, run coverage too; a
-  gate that fails after pruning means a kept behavior lost its test, so restore
-  that one test.
-- In your completion summary, list each cut test with its reason in one line.
-  Tests that never reached a commit need no PR mention.
+In the completion summary give each cut and its reason in one line. Group
+equivalent cases where the reason is identical. Intermediate cases that never
+reached a commit need no PR history.
