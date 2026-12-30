@@ -56,8 +56,9 @@ test to stand in for validation.
 
 Use real production paths where feasible. Read [testing anti-patterns](testing-anti-patterns.md)
 before introducing mocks or test-only hooks. For failures that cross a
-boundary, use [error handling](../code-error-handling/SKILL.md) to check what
-the caller sees and what an operator can diagnose.
+boundary, use `code-error-handling`. Verify that the caller's output stays
+compatible and operators can trace the original cause without exposing
+private data.
 
 ## Prune before committing
 
@@ -65,8 +66,9 @@ Apply [the retention review](pruning-tests.md) to every case, parameter row
 and assertion added in this change. Leave existing tests intact unless the
 user authorized their removal.
 
-Keep a new case only if you can name a realistic defect, the observable
-contract it would break and why the rest of the retained suite would miss it.
+Consider removing just the candidate, even a single assertion. Keep it only
+if you can name a realistic defect, the observable contract it would break
+and why every remaining check, including those in the same test, would miss it.
 A red run, a new branch, a coverage increase or a regression label alone
 does not earn a permanent test. Merge overlapping checks into the strongest
 case. Cut scaffolding and implementation mirrors. Replace weak checks when

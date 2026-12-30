@@ -9,10 +9,15 @@ the user explicitly requested broader cleanup.
 
 For each candidate, complete this sentence in concrete terms.
 
-> If `defect` occurred, this case would fail on `observable result` while the
-> other retained tests would still pass because `coverage gap`.
+> If `defect` occurred, this check would fail on `observable result`. Without
+> this check, everything else would pass because `coverage gap`.
 
-Keep the case only when all three parts have convincing answers.
+Remove only the candidate from the comparison. For an assertion, count the
+other assertions in the same test. For a parameter row, count the other rows.
+An exact list comparison already verifies its length. A check for unexpected
+writes can still catch a defect that a returned list would hide.
+
+Keep the candidate only when all three parts have convincing answers.
 
 1. **Consequence.** Identify a plausible defect that affects a caller, data
    integrity, access, diagnostics or another documented contract. Lines

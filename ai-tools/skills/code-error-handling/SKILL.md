@@ -17,9 +17,11 @@ contract, logging conventions and sensitive data before choosing what to emit.
 - Use one authoritative mapping for the code and its safe description. Reuse
   the project's catalog or localization system. In typed code, derive the code
   type from the mapping or check that it covers every supported code.
-- Use the mapping in both human-facing output and structured logs. If a wire
-  response must carry only a code, resolve its meaning at the display boundary.
-  Treat unknown codes and remote messages as untrusted. Use a safe fallback
+- Use the mapping in human-facing output and structured logs. Preserve any
+  contractually fixed output byte for byte, including messages parsed by
+  scripts. Put the explanation in a separate human view or the operator log
+  when the caller requires an exact format.
+- Treat unknown codes and remote messages as untrusted. Use a safe fallback
   and a correlation ID that lets support find the specific invocation.
 - Distinguish an uncertain outcome from a confirmed failure. Check the
   operation's idempotency rules before advising a retry. A second attempt
@@ -63,6 +65,7 @@ Trigger a representative nested failure with synthetic sensitive data. Check
 the caller's actual output and the captured log. Confirm that support can
 locate the cause, that secrets are absent and that the original contract
 survives. Exercise an unknown error and a secondary failure where applicable.
-Apply [test retention](../flow-test-driven-development/pruning-tests.md)
-before keeping cases. If the project maintains an error reference, keep its
-meaning and recovery steps consistent within the authorized scope.
+Apply the `flow-test-driven-development` retention rule. Keep a new check only
+if it catches a distinct, observable failure the remaining checks would miss.
+If the project maintains an error reference, keep its meaning and recovery
+steps consistent within the authorized scope.
